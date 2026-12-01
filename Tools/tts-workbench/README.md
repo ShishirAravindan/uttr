@@ -40,6 +40,9 @@ server uses only the Python standard library and listens on 127.0.0.1 only.
   result can be run again, downloaded, or removed; removing a result or a run
   deletes its folder under `runs/`. Clear deletes every folder in `runs/`,
   including earlier sessions, after a confirmation.
+- **Table view:** the grid and table icons switch between cards and a table
+  of every result, sortable by any column (missing values sort last), with a
+  play button per row.
 - **Icons:** controls and timings are icons; hover or focus one for its label.
   The info button opens a legend explaining each timing.
 
@@ -51,6 +54,11 @@ writes. For Kokoro and PocketTTS, `--metrics` also transcribes the output with
 Parakeet to report WER (Parakeet downloads once); that adds to Wall but not to
 Load or Synth. PocketTTS small reports no timings, so only audio length and
 Wall show for it.
+
+**Memory** is the CLI process's peak resident memory, read when the process
+exits. For Kokoro and PocketTTS it includes the Parakeet check, and memory the
+Neural Engine holds may not be fully counted, so treat it as a rough
+comparison.
 
 - Each run is a fresh CLI process, so **Load** is paid every time. uttr keeps a
   loaded voice, so **Synth** is closer to what a warm read costs.

@@ -25,8 +25,8 @@
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
   .status { font-size: 12px; color: var(--muted); }
   .status.bad { color: var(--bad); }
-  main { display: grid; grid-template-columns: minmax(320px, 440px) 1fr; gap: 18px; padding: 12px 24px 40px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px 16px 32px; } header { padding: 16px 16px 4px; } }
+  main { display: grid; grid-template-columns: minmax(320px, 440px) minmax(0, 1fr); gap: 18px; padding: 12px 24px 40px; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 32px; } header { padding: 16px 16px 4px; } }
   section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
   textarea { width: 100%; min-height: 130px; resize: vertical; font: inherit; color: var(--text); background: var(--bg);
     border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
@@ -98,6 +98,19 @@
     border-radius: 99px; font-size: 12px; cursor: pointer; user-select: none; }
   .chip:has(input:checked) { border-color: var(--accent); background: var(--chip); }
   .chip input { margin: 0; }
+  .table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th.num, td.num { text-align: right; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr.playing { background: var(--chip); }
+  th button.sort { background: none; border: none; padding: 0; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+  th[aria-sort="ascending"] button.sort, th[aria-sort="descending"] button.sort { color: var(--text); }
+  th .sort[data-tip]:hover::after, th .sort[data-tip]:focus-visible::after { bottom: auto; top: calc(100% + 6px); left: 0; transform: none; }
+  th.num .sort[data-tip]:hover::after, th.num .sort[data-tip]:focus-visible::after,
+  th:last-child .sort[data-tip]:hover::after, th:last-child .sort[data-tip]:focus-visible::after { left: auto; right: 0; }
+  td .icon-btn { padding: 2px; }
+  #view-cards[aria-pressed="true"], #view-table[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
   .job-label { font-weight: 400; color: var(--muted); }
 </style>
 </head>
@@ -156,6 +169,8 @@
           <button class="icon-btn" id="cancel" data-icon="cancel" data-tip="Cancel the remaining models" aria-label="Cancel" disabled></button>
         </div>
         <div class="row" style="margin-top:0">
+          <button class="icon-btn" id="view-cards" data-icon="cards" data-tip="Show results as cards" aria-label="Show results as cards" aria-pressed="true"></button>
+          <button class="icon-btn" id="view-table" data-icon="table" data-tip="Show results as a sortable table" aria-label="Show results as a sortable table" aria-pressed="false"></button>
           <button class="icon-btn" id="play-all" data-icon="sequence" data-tip="Play the latest run, one model after another" aria-label="Play latest run in sequence"></button>
           <button class="icon-btn" id="stop" data-icon="stop" data-tip="Stop playback" aria-label="Stop playback"></button>
           <button class="icon-btn" id="legend-toggle" data-icon="info" data-tip="What the timings mean" aria-label="What the timings mean" aria-expanded="false" aria-controls="legend"></button>
@@ -167,6 +182,7 @@
       <div class="error" id="error"></div>
     </section>
     <div id="results"><div class="empty">Pick models, then Generate.</div></div>
+    <div id="table-view" hidden></div>
   </div>
 </main>
 
@@ -213,6 +229,11 @@ const ICONS = {
   audio: '<path d="M2 12h3l2-6 3 12 3-9 2 6 2-3h5"/>',
   rtfx: '<path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
   wall: '<circle cx="12" cy="14" r="8"/><path d="M12 10v4l2 2M10 2h4"/>',
+  memory: '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 7V4M12 7V4M17 7V4M7 17v3M12 17v3M17 17v3"/>',
+  cards: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>',
   wer: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
 };
 function icon(name) {
@@ -233,9 +254,10 @@ const METRICS = [
   { key: "audio", label: "Audio", text: "Length of the generated audio." },
   { key: "rtfx", label: "RTFx", text: "Real-time factor: audio length ÷ synthesis time. 10× means 10 s of speech in 1 s." },
   { key: "wall", label: "Wall", text: "The whole CLI run: process start, load, synthesis, and for Kokoro and PocketTTS an ASR check." },
+  { key: "memory", label: "Memory", text: "Peak memory of the CLI process. For Kokoro and PocketTTS it includes the Parakeet ASR check, and Neural Engine buffers may not be fully counted." },
   { key: "wer", label: "WER", text: "Word error rate from transcribing the output with Parakeet (Kokoro and PocketTTS only)." },
 ];
-const METRIC_ICON = { load: "load", synthesis: "synth", audio: "audio", rtfx: "rtfx", wall: "wall", wer: "wer" };
+const METRIC_ICON = { load: "load", synthesis: "synth", audio: "audio", rtfx: "rtfx", wall: "wall", memory: "memory", wer: "wer" };
 const legend = $("legend");
 for (const m of METRICS) legend.append(icon(METRIC_ICON[m.key]), el("b", { text: m.label }), el("span", { text: m.text }));
 $("legend-toggle").addEventListener("click", () => {
@@ -404,6 +426,10 @@ function renderModels() {
   }
   updateCount();
 }
+$("view-cards").addEventListener("click", () => setView("cards"));
+$("view-table").addEventListener("click", () => setView("table"));
+document.addEventListener("play", () => view === "table" && renderTable(), true);
+document.addEventListener("pause", () => view === "table" && renderTable(), true);
 $("voices-all").addEventListener("click", () => setVoices(true));
 $("voices-default").addEventListener("click", () => setVoices(false));
 
@@ -449,6 +475,7 @@ function describe(model, options) {
 }
 
 // ---------- runs ----------
+function fmtBytes(bytes) { return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${Math.round(bytes / 1e6)} MB`; }
 function fmt(seconds) { return seconds == null ? "–" : seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${seconds.toFixed(2)} s`; }
 function renderResult(job) {
   const card = job.card;
@@ -470,7 +497,8 @@ function renderResult(job) {
   if (r) {
     const t = r.timings || {};
     const values = { load: fmt(t.load), synthesis: fmt(t.synthesis), audio: fmt(t.audio),
-      rtfx: t.rtfx != null ? t.rtfx.toFixed(1) + "×" : "–", wall: fmt(r.wall), wer: t.wer != null ? (t.wer * 100).toFixed(1) + "%" : null };
+      rtfx: t.rtfx != null ? t.rtfx.toFixed(1) + "×" : "–", wall: fmt(r.wall), memory: r.peakMemory ? fmtBytes(r.peakMemory) : null,
+      wer: t.wer != null ? (t.wer * 100).toFixed(1) + "%" : null };
     children.push(el("div", { class: "stats" }, ...METRICS.filter((m) => values[m.key] != null).map((m) =>
       el("span", { class: "stat", tabindex: "0", "data-tip": `${m.label}: ${m.text}`, "aria-label": `${m.label} ${values[m.key]}` },
         icon(METRIC_ICON[m.key]), el("b", { text: values[m.key] })))));
@@ -490,11 +518,12 @@ function renderResult(job) {
       iconButton("trash", "Remove this result and delete its audio", () => removeJob(job))));
   }
   card.replaceChildren(...children);
+  if (view === "table") renderTable();
 }
 function newBatch(text) {
-  const batch = { text, cards: el("div", { class: "cards" }), jobs: [] };
+  const batch = { text, time: new Date(), cards: el("div", { class: "cards" }), jobs: [] };
   const head = el("div", { class: "batch-head" },
-    el("span", { class: "batch-text", text: `${new Date().toLocaleTimeString()} — “${text.slice(0, 140)}${text.length > 140 ? "…" : ""}”` }),
+    el("span", { class: "batch-text", text: `${batch.time.toLocaleTimeString()} — “${text.slice(0, 140)}${text.length > 140 ? "…" : ""}”` }),
     iconButton("trash", "Remove this run and delete its audio", () => removeBatch(batch)));
   batch.node = el("div", { class: "batch" }, head, batch.cards);
   const results = $("results");
@@ -506,6 +535,72 @@ function newBatch(text) {
 function isBusy(job) { return job.state === "queued" || job.state === "running"; }
 function showEmptyIfNeeded() {
   if (!batches.length) $("results").replaceChildren(el("div", { class: "empty", text: "Pick models, then Generate." }));
+  if (view === "table") renderTable();
+}
+
+// ---------- table view ----------
+let view = store.get("view", "cards");
+let sort = store.get("sort", { key: null, dir: 1 });
+const COLUMNS = [
+  { key: "play", label: "", sortable: false },
+  { key: "model", label: "Model", get: (j) => MODELS.find((m) => m.id === j.model)?.name },
+  { key: "voice", label: "Voice", get: (j) => j.label || describe(MODELS.find((m) => m.id === j.model), j.options) },
+  { key: "run", label: "Run", get: (j) => j.batch.time.getTime(), show: (j) => j.batch.time.toLocaleTimeString() },
+  { key: "load", label: "Load", num: true, get: (j) => j.result?.timings?.load, show: (j) => fmt(j.result?.timings?.load) },
+  { key: "synthesis", label: "Synth", num: true, get: (j) => j.result?.timings?.synthesis, show: (j) => fmt(j.result?.timings?.synthesis) },
+  { key: "audio", label: "Audio", num: true, get: (j) => j.result?.timings?.audio, show: (j) => fmt(j.result?.timings?.audio) },
+  { key: "rtfx", label: "RTFx", num: true, get: (j) => j.result?.timings?.rtfx, show: (j) => j.result?.timings?.rtfx != null ? j.result.timings.rtfx.toFixed(1) + "×" : "–" },
+  { key: "wall", label: "Wall", num: true, get: (j) => j.result?.wall, show: (j) => fmt(j.result?.wall) },
+  { key: "memory", label: "Memory", num: true, get: (j) => j.result?.peakMemory, show: (j) => j.result?.peakMemory ? fmtBytes(j.result.peakMemory) : "–" },
+  { key: "wer", label: "WER", num: true, get: (j) => j.result?.timings?.wer, show: (j) => j.result?.timings?.wer != null ? (j.result.timings.wer * 100).toFixed(1) + "%" : "–" },
+  { key: "state", label: "State", get: (j) => j.state },
+];
+function renderTable() {
+  const root = $("table-view");
+  const jobs = batches.flatMap((b) => b.jobs);
+  if (!jobs.length) return root.replaceChildren(el("div", { class: "empty", text: "Pick models, then Generate." }));
+  const column = COLUMNS.find((c) => c.key === sort.key);
+  if (column) {
+    jobs.sort((a, b) => {
+      const x = column.get(a), y = column.get(b);
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;  // missing values last in either direction
+      if (y == null) return -1;
+      return (column.num ? x - y : String(x).localeCompare(String(y))) * sort.dir;
+    });
+  }
+  const head = el("tr", {}, ...COLUMNS.map((c) => {
+    const th = el("th", { scope: "col", class: c.num ? "num" : "" });
+    if (c.sortable === false) return th;
+    const active = sort.key === c.key;
+    th.setAttribute("aria-sort", active ? (sort.dir > 0 ? "ascending" : "descending") : "none");
+    const metric = METRICS.find((m) => m.key === c.key);
+    th.append(el("button", { class: "sort", "data-tip": metric ? `${metric.label}: ${metric.text}` : `Sort by ${c.label.toLowerCase()}`,
+      onclick: () => { sort = { key: c.key, dir: active ? -sort.dir : 1 }; store.set("sort", sort); renderTable(); } },
+      c.label, active ? (sort.dir > 0 ? " ▲" : " ▼") : ""));
+    return th;
+  }));
+  const rows = jobs.map((job) => el("tr", { class: job.audio && !job.audio.paused ? "playing" : "" }, ...COLUMNS.map((c) => {
+    if (c.key === "play") {
+      if (!job.audio) return el("td");
+      const playing = !job.audio.paused;
+      return el("td", {}, iconButton(playing ? "pause" : "play", playing ? "Pause" : "Play", () => {
+        job.audio.paused ? job.audio.play() : job.audio.pause();
+      }));
+    }
+    const text = c.show ? c.show(job) : (c.get(job) ?? "–");
+    return el("td", { class: (c.num ? "num " : "") + (c.key === "state" ? "state " + ({ done: "ok", failed: "bad", cancelled: "bad", running: "run" }[job.state] || "") : ""), text });
+  })));
+  root.replaceChildren(el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), el("tbody", {}, ...rows))));
+}
+function setView(next) {
+  view = next;
+  store.set("view", view);
+  $("results").hidden = view !== "cards";
+  $("table-view").hidden = view !== "table";
+  $("view-cards").setAttribute("aria-pressed", String(view === "cards"));
+  $("view-table").setAttribute("aria-pressed", String(view === "table"));
+  if (view === "table") renderTable();
 }
 function deleteRuns(runs) {
   runs = runs.filter(Boolean);
@@ -527,6 +622,7 @@ function removeJob(job) {
   deleteRuns([job.result?.run]);
   batch.jobs.splice(batch.jobs.indexOf(job), 1);
   if (!batch.jobs.length) removeBatch(batch);
+  else if (view === "table") renderTable();
 }
 async function runJobs(specs, batch) {
   if (running) return;
@@ -607,7 +703,7 @@ fetch("/api/config").then((r) => r.json()).then((config) => {
   const status = $("cli-status");
   status.textContent = config.status.ready ? `fluidaudiocli: ${config.status.cli}` : `fluidaudiocli not found at ${config.status.cli} — run setup.sh`;
   status.classList.toggle("bad", !config.status.ready);
-  renderModels(); onText(); syncPlayback();
+  renderModels(); onText(); syncPlayback(); setView(view);
 }).catch(() => { $("cli-status").textContent = "Server not reachable"; $("cli-status").classList.add("bad"); });
 </script>
 </body>

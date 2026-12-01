@@ -228,15 +228,13 @@ class Workbench:
             self.current = process
             self.current_run = run_id
             try:
-                output, _ = process.communicate(timeout=RUN_TIMEOUT)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                output, _ = process.communicate()
-                output += "\n[workbench] timed out after %d s" % RUN_TIMEOUT
+                output, peak_bytes, timed_out = _wait_with_usage(process, RUN_TIMEOUT)
             finally:
                 self.current = None
                 self.current_run = None
             wall = time.monotonic() - started
+            if timed_out:
+                output += "\n[workbench] timed out after %d s" % RUN_TIMEOUT
 
         (out_dir / "command.txt").write_text(" ".join(_quote(part) for part in command) + "\n")
         (out_dir / "output.log").write_text(output)
@@ -260,6 +258,7 @@ class Workbench:
             "run": run_id,
             "audio": "/runs/%s/%s" % (run_id, wav.name) if ok else None,
             "wall": round(wall, 3),
+            "peakMemory": peak_bytes,
             "timings": timings,
             "metrics": metrics,
             "exitCode": process.returncode,
@@ -289,6 +288,28 @@ class Workbench:
             process.terminate()
             return True
         return False
+
+
+def _wait_with_usage(process, timeout):
+    """Collects output and reaps the process with wait4, which reports that
+    process's own peak resident memory (RUSAGE_CHILDREN only keeps a running
+    maximum across every child)."""
+    chunks = []
+    reader = threading.Thread(target=lambda: chunks.append(process.stdout.read()), daemon=True)
+    reader.start()
+    timed_out = []
+    timer = threading.Timer(timeout, lambda: (timed_out.append(True), process.kill()))
+    timer.start()
+    try:
+        _, status, usage = os.wait4(process.pid, 0)
+    finally:
+        timer.cancel()
+    process.returncode = os.waitstatus_to_exitcode(status) if hasattr(os, "waitstatus_to_exitcode") else (
+        -os.WTERMSIG(status) if os.WIFSIGNALED(status) else os.WEXITSTATUS(status))
+    reader.join(5)
+    # ru_maxrss is bytes on macOS and kilobytes on Linux.
+    peak = usage.ru_maxrss if sys.platform == "darwin" else usage.ru_maxrss * 1024
+    return "".join(chunks), peak, bool(timed_out)
 
 
 def _wav_seconds(path):
