@@ -89,6 +89,16 @@
   .legend { display: grid; grid-template-columns: auto auto 1fr; gap: 6px 10px; align-items: center; margin-top: 10px; font-size: 12px; }
   .legend b { font-weight: 600; }
   .legend[hidden] { display: none; }
+  .sweep summary { color: var(--text); }
+  .sweep summary::before { content: "▸"; color: var(--muted); width: 10px; }
+  .sweep[open] summary::before { content: "▾"; }
+  .options > .muted:not(.hint) { align-self: start; padding-top: 5px; }
+  .sweep-grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--line);
+    border-radius: 99px; font-size: 12px; cursor: pointer; user-select: none; }
+  .chip:has(input:checked) { border-color: var(--accent); background: var(--chip); }
+  .chip input { margin: 0; }
+  .job-label { font-weight: 400; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -132,7 +142,7 @@
     <section class="panel">
       <div class="row spread" style="margin-top:0">
         <h2 style="margin:0">Models</h2>
-        <span><button class="link icon-btn" id="all" data-icon="all" data-tip="Select all models" aria-label="Select all models"></button><button class="link icon-btn" id="none" data-icon="none" data-tip="Select no models" aria-label="Select no models"></button></span>
+        <span><button class="link icon-btn" id="voices-all" data-icon="voices" data-tip="Every voice for the selected models" aria-label="Every voice for the selected models"></button><button class="link icon-btn" id="voices-default" data-icon="voice" data-tip="Default voice for the selected models" aria-label="Default voice for the selected models"></button><button class="link icon-btn" id="all" data-icon="all" data-tip="Select all models" aria-label="Select all models"></button><button class="link icon-btn" id="none" data-icon="none" data-tip="Select no models" aria-label="Select no models"></button></span>
       </div>
       <div id="models"></div>
     </section>
@@ -196,6 +206,8 @@ const ICONS = {
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   all: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12l3 3 5-6"/>',
   none: '<rect x="3" y="3" width="18" height="18" rx="2"/>',
+  voices: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-3-5.5"/>',
+  voice: '<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/>',
   log: '<path d="M4 17l6-6-6-6M12 19h8"/>',
   load: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
@@ -297,16 +309,49 @@ document.addEventListener("pause", (event) => {
 function seedOption(model) { return model.options.find((o) => o.flag === "--seed"); }
 function valueFor(model, option) {
   const saved = optionValues[model.id]?.[option.flag];
-  return saved === undefined ? option.default : saved;
+  const value = saved === undefined ? option.default : saved;
+  if (option.sweep && option.type === "choice") {
+    const list = (Array.isArray(value) ? value : [value]).filter((v) => option.choices.includes(v));
+    return list.length ? list : [option.default];
+  }
+  return value;
+}
+// Every value a sweep option should run with; a single-value list otherwise.
+function sweepValues(option, value) {
+  if (option.type === "choice") return value;
+  const list = String(value ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+  return list.length ? list : [""];
 }
 function setValue(model, option, value) {
   (optionValues[model.id] ||= {})[option.flag] = value;
   store.set("options", optionValues);
+  updateCount();
 }
 function optionInput(model, option) {
   const value = valueFor(model, option);
   let input;
-  if (option.type === "choice") {
+  if (option.type === "choice" && option.sweep) {
+    const chosen = new Set(value);
+    const summary = el("summary", {});
+    const boxes = option.choices.map((c) => {
+      const box = el("input", { type: "checkbox", value: c });
+      box.checked = chosen.has(c);
+      return box;
+    });
+    const sync = () => {
+      const list = boxes.filter((b) => b.checked).map((b) => b.value);
+      summary.textContent = list.length === 1 ? list[0] : `${list.length || 1} of ${option.choices.length}`;
+      setValue(model, option, list);
+    };
+    boxes.forEach((b) => b.addEventListener("change", sync));
+    const setAll = (on) => { boxes.forEach((b) => (b.checked = on)); if (!on) boxes.find((b) => b.value === option.default).checked = true; sync(); };
+    input = el("details", { class: "sweep" }, summary,
+      el("div", { class: "row", style: "margin-top:4px" },
+        iconButton("all", `Every ${option.label.toLowerCase()}`, () => setAll(true)),
+        iconButton("none", `Only the default (${option.default})`, () => setAll(false))),
+      el("div", { class: "sweep-grid" }, ...option.choices.map((c, i) => el("label", { class: "chip" }, boxes[i], c))));
+    summary.textContent = value.length === 1 ? value[0] : `${value.length} of ${option.choices.length}`;
+  } else if (option.type === "choice") {
     input = el("select");
     for (const c of option.choices) input.append(el("option", { value: c, text: c }));
     input.value = value;
@@ -337,6 +382,7 @@ function renderModels() {
       checkbox.checked ? selected.add(model.id) : selected.delete(model.id);
       store.set("selected", [...selected]);
       card.classList.toggle("on", checkbox.checked);
+      updateCount();
     });
     const options = el("div", { class: "options" });
     for (const option of model.options) {
@@ -362,7 +408,10 @@ function renderModels() {
       options);
     root.append(card);
   }
+  updateCount();
 }
+$("voices-all").addEventListener("click", () => setVoices(true));
+$("voices-default").addEventListener("click", () => setVoices(false));
 $("all").addEventListener("click", () => { MODELS.forEach((m) => selected.add(m.id)); store.set("selected", [...selected]); renderModels(); });
 $("none").addEventListener("click", () => { selected.clear(); store.set("selected", []); renderModels(); });
 
@@ -372,6 +421,33 @@ function optionsFor(model) {
   const globalSeed = $("global-seed").value;
   if (globalSeed !== "" && seedOption(model)) options["--seed"] = globalSeed;
   return options;
+}
+// One job per combination of the model's sweep values (voices, NeuTTS emotions).
+function expand(model) {
+  let combos = [{ options: optionsFor(model), label: [] }];
+  for (const option of model.options.filter((o) => o.sweep)) {
+    const values = sweepValues(option, combos[0].options[option.flag]);
+    combos = combos.flatMap((c) => values.map((v) => ({
+      options: { ...c.options, [option.flag]: v },
+      label: values.length > 1 || c.label.length ? [...c.label, v || "default"] : c.label,
+    })));
+  }
+  return combos.map((c) => ({ model: model.id, options: c.options, label: c.label.join(" · ") }));
+}
+function plannedJobs() { return MODELS.filter((m) => selected.has(m.id)).flatMap(expand); }
+function updateCount() {
+  const n = MODELS.length ? plannedJobs().length : 0;
+  const label = $("generate").lastChild;
+  if (label && label.nodeType === Node.TEXT_NODE) label.textContent = n > 1 ? `Generate ${n}` : "Generate";
+}
+function setVoices(all) {
+  for (const model of MODELS.filter((m) => selected.has(m.id))) {
+    for (const option of model.options.filter((o) => o.sweep && o.flag === "--voice" && o.type === "choice")) {
+      (optionValues[model.id] ||= {})[option.flag] = all ? [...option.choices] : [option.default];
+    }
+  }
+  store.set("options", optionValues);
+  renderModels();
 }
 function describe(model, options) {
   return model.options
@@ -388,7 +464,7 @@ function renderResult(job) {
   const state = { queued: ["Queued", ""], running: ["Running…", "run"], done: ["Done", "ok"], failed: ["Failed", "bad"], cancelled: ["Cancelled", "bad"] }[job.state];
   const children = [
     el("div", { class: "card-head" },
-      el("span", { class: "model-name", text: model.name }),
+      el("span", { class: "model-name" }, model.name, job.label ? el("span", { class: "job-label", text: " · " + job.label }) : null),
       el("span", { class: "state " + state[1], text: job.state === "running" ? `Running… ${Math.round((Date.now() - job.started) / 1000)} s` : state[0] })),
     el("div", { class: "opts", text: describe(model, job.options) || "defaults" }),
   ];
@@ -417,7 +493,7 @@ function renderResult(job) {
   }
   if (job.state === "done" || job.state === "failed" || job.state === "cancelled") {
     children.push(el("div", { class: "actions" },
-      iconButton("rerun", "Run again with the same settings", () => runJobs([{ model: job.model, options: job.options, text: job.text }], job.batch)),
+      iconButton("rerun", "Run again with the same settings", () => runJobs([{ model: job.model, options: job.options, label: job.label, text: job.text }], job.batch)),
       r?.audio ? el("a", { class: "icon-btn link", href: r.audio, download: `${job.model}-${r.run}.wav`, "data-tip": "Download the WAV", "aria-label": "Download the WAV" }, icon("download")) : null,
       iconButton("trash", "Remove this result and delete its audio", () => removeJob(job))));
   }
@@ -497,9 +573,10 @@ $("generate").addEventListener("click", () => {
   const text = $("text").value;
   if (!text.trim()) return ($("error").textContent = "Enter some text.");
   if (text.length > maxText) return ($("error").textContent = `Text is limited to ${maxText} characters.`);
-  const models = MODELS.filter((m) => selected.has(m.id));
-  if (!models.length) return ($("error").textContent = "Select at least one model.");
-  runJobs(models.map((m) => ({ model: m.id, options: optionsFor(m), text })), newBatch(text));
+  const jobs = plannedJobs();
+  if (!jobs.length) return ($("error").textContent = "Select at least one model.");
+  if (jobs.length > 30 && !confirm(`This runs ${jobs.length} generations one after another. Continue?`)) return;
+  runJobs(jobs.map((job) => ({ ...job, text })), newBatch(text));
 });
 $("cancel").addEventListener("click", async () => {
   cancelRequested = true;

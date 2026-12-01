@@ -27,6 +27,12 @@ server uses only the Python standard library and listens on 127.0.0.1 only.
 
 - **Global:** playback speed, keep pitch, and volume apply to every player.
   "Seed for all" overrides the seed only for models that take one.
+- **Voice sweeps:** voice settings (and NeuTTS emotions) are multi-selects, so
+  one Generate can cover every voice. The people icons in the Models header
+  pick every voice, or only the default, for all selected models. Each
+  combination runs as its own job, and Generate shows the total. PocketTTS
+  small takes a comma-separated voice list because its voices depend on the
+  downloaded model.
 - **Per model:** only the flags that backend accepts are shown and sent.
   Selections, settings and text persist in the browser.
 - **Results:** each Generate adds a run. "Play latest in sequence" plays the

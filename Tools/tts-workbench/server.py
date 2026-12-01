@@ -42,6 +42,12 @@ KOKORO_VOICES = [
     "am_puck", "am_santa", "bf_alice", "bf_emma", "bf_isabella", "bf_lily",
     "bm_daniel", "bm_fable", "bm_george", "bm_lewis",
 ]
+# 21 English-trained voices plus five recorded in their own language (PocketTTS.md).
+POCKET_VOICES = [
+    "alba", "anna", "azelma", "bill_boerst", "caro_davy", "charles", "cosette", "eponine", "eve",
+    "fantine", "george", "jane", "javert", "jean", "marius", "mary", "michael", "paul",
+    "peter_yearsley", "stuart_bell", "vera", "estelle", "lola", "juergen", "rafael", "giovanni",
+]
 SEED = {"flag": "--seed", "label": "Seed", "type": "int", "min": 0, "max": 2**31 - 1}
 
 # Each option maps to one CLI flag. Only the options listed for a model are
@@ -52,7 +58,7 @@ MODELS = [
         "id": "kokoro-ane", "name": "Kokoro 82M",
         "note": "What uttr uses today. Synthesizes each chunk at once (no streaming).",
         "options": [
-            {"flag": "--voice", "label": "Voice", "type": "choice", "choices": KOKORO_VOICES, "default": "af_heart"},
+            {"flag": "--voice", "label": "Voice", "type": "choice", "choices": KOKORO_VOICES, "default": "af_heart", "sweep": True},
             {"flag": "--kokoro-version", "label": "Architecture", "type": "choice",
              "choices": ["legacy", "v3"], "default": "legacy", "hint": "v3 needs macOS 15+"},
         ],
@@ -69,7 +75,8 @@ MODELS = [
         "id": "pocket", "name": "PocketTTS",
         "note": "Streaming autoregressive model; the CLI writes the whole file, so streaming latency isn't visible here.",
         "options": [
-            {"flag": "--voice", "label": "Voice", "type": "text", "default": "alba", "hint": "voice id, default alba"},
+            {"flag": "--voice", "label": "Voice", "type": "choice", "choices": POCKET_VOICES, "default": "alba", "sweep": True,
+             "hint": "estelle, lola, juergen, rafael and giovanni suit their own language pack"},
             {"flag": "--language", "label": "Language pack", "type": "choice", "default": "english",
              "choices": ["english", "french_24l", "german", "german_24l", "italian", "italian_24l",
                          "portuguese", "portuguese_24l", "spanish", "spanish_24l"]},
@@ -84,8 +91,8 @@ MODELS = [
         "options": [
             {"flag": "--model", "label": "Model", "type": "choice", "default": "phonon",
              "choices": ["phonon", "18m", "7m", "2m", "18m-refl", "7m-refl", "2m-refl"]},
-            {"flag": "--voice", "label": "Voice", "type": "text", "default": "",
-             "hint": "blank = model default (Phonon: en_us_Easton …)"},
+            {"flag": "--voice", "label": "Voices", "type": "text", "default": "", "sweep": True,
+             "hint": "blank = model default; comma-separate to try several (Phonon: en_us_Easton …)"},
             {"flag": "--temperature", "label": "Temperature", "type": "float", "min": 0.0, "max": 2.0,
              "step": 0.05, "default": None, "hint": "blank = model default"},
             dict(SEED, default=None, hint="blank = random"),
@@ -95,7 +102,7 @@ MODELS = [
         "id": "supertonic3", "name": "Supertonic-3",
         "note": "Tiny and very fast, 31 languages, 44.1 kHz. OpenRAIL-M licence.",
         "options": [
-            {"flag": "--voice", "label": "Voice", "type": "choice", "default": "M1",
+            {"flag": "--voice", "label": "Voice", "type": "choice", "default": "M1", "sweep": True,
              "choices": ["M1", "M2", "M3", "M4", "M5", "F1", "F2", "F3", "F4", "F5"]},
             {"flag": "--lang", "label": "Language", "type": "text", "default": "en", "hint": "ISO-639-1"},
             {"flag": "--speed", "label": "Duration multiplier", "type": "float", "min": 0.5, "max": 2.0,
@@ -107,7 +114,7 @@ MODELS = [
         "id": "paradee", "name": "Paradee 8M", "badge": "beta",
         "note": "Kokoro distilled to 11 MB. The voice's language reads the text.",
         "options": [
-            {"flag": "--voice", "label": "Voice", "type": "choice", "default": "af_heart",
+            {"flag": "--voice", "label": "Voice", "type": "choice", "default": "af_heart", "sweep": True,
              "choices": ["af_heart", "bf_isabella", "am_puck", "bm_fable", "hf_alpha", "hm_omega", "ff_siwis", "em_alex"]},
             {"flag": "--speed", "label": "Speech rate", "type": "float", "min": 0.5, "max": 2.0, "step": 0.05, "default": 1.0},
             {"flag": "--variant", "label": "Weights", "type": "choice", "choices": ["int8", "fp32"], "default": "int8"},
@@ -118,9 +125,9 @@ MODELS = [
         "id": "neutts", "name": "NeuTTS-2E", "badge": "beta",
         "note": "Emotional speech with four speakers. macOS 15+.",
         "options": [
-            {"flag": "--voice", "label": "Speaker", "type": "choice", "default": "emily",
+            {"flag": "--voice", "label": "Speaker", "type": "choice", "default": "emily", "sweep": True,
              "choices": ["emily", "paul", "sophie", "steven"]},
-            {"flag": "--emotion", "label": "Emotion", "type": "choice", "default": "neutral",
+            {"flag": "--emotion", "label": "Emotion", "type": "choice", "default": "neutral", "sweep": True,
              "choices": ["neutral", "happy", "sad", "angry", "fearful", "disgusted", "surprised"]},
             dict(SEED, default=1234),
         ],
