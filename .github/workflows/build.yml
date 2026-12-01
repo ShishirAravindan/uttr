@@ -38,6 +38,12 @@ jobs:
           swiftc Swift/Logger.swift Swift/HistoryManager.swift Tests/HistoryChecks.swift -o "$RUNNER_TEMP/uttr-history-checks"
           "$RUNNER_TEMP/uttr-history-checks"
 
+      - name: Check Cleanup
+        run: |
+          swiftc -parse-as-library Swift/Cleanup/TextCleanup.swift \
+            Tests/CleanupEngineChecks.swift -o "$RUNNER_TEMP/uttr-cleanup-checks"
+          "$RUNNER_TEMP/uttr-cleanup-checks"
+
       - name: Check Clipboard
         run: |
           swiftc Swift/ClipboardTransaction.swift Tests/ClipboardChecks.swift -o "$RUNNER_TEMP/uttr-clipboard-checks"
