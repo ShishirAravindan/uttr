@@ -32,7 +32,6 @@
 		AB1300022E9B000000000001 /* AudioDeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1300012E9B000000000001 /* AudioDeviceManager.swift */; };
 		AE1600022E9B000000000001 /* TextCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1600012E9B000000000001 /* TextCleanup.swift */; };
 		AE1600122E9B000000000001 /* AppleCleanupBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1600112E9B000000000001 /* AppleCleanupBackend.swift */; };
-		AE1600222E9B000000000001 /* CleanupOutputChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1600212E9B000000000001 /* CleanupOutputChecks.swift */; };
 		AF1700022E9B000000000001 /* SelectionReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1700012E9B000000000001 /* SelectionReader.swift */; };
 		AF1700122E9B000000000001 /* SpeechEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1700112E9B000000000001 /* SpeechEngine.swift */; };
 		AF1700722E9B000000000001 /* SpeechAudioPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1700712E9B000000000001 /* SpeechAudioPlayer.swift */; };
@@ -88,7 +87,6 @@
 		AB1300012E9B000000000001 /* AudioDeviceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AudioDeviceManager.swift; path = Swift/AudioDeviceManager.swift; sourceTree = "<group>"; };
 		AE1600012E9B000000000001 /* TextCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TextCleanup.swift; path = Swift/Cleanup/TextCleanup.swift; sourceTree = "<group>"; };
 		AE1600112E9B000000000001 /* AppleCleanupBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleCleanupBackend.swift; path = Swift/Cleanup/AppleCleanupBackend.swift; sourceTree = "<group>"; };
-		AE1600212E9B000000000001 /* CleanupOutputChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CleanupOutputChecks.swift; path = Swift/Cleanup/CleanupOutputChecks.swift; sourceTree = "<group>"; };
 		AF1700012E9B000000000001 /* SelectionReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectionReader.swift; path = Swift/Selection/SelectionReader.swift; sourceTree = "<group>"; };
 		AF1700112E9B000000000001 /* SpeechEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpeechEngine.swift; path = Swift/Speech/SpeechEngine.swift; sourceTree = "<group>"; };
 		AF1700712E9B000000000001 /* SpeechAudioPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpeechAudioPlayer.swift; path = Swift/Speech/SpeechAudioPlayer.swift; sourceTree = "<group>"; };
@@ -161,7 +159,6 @@
 				AC190312E9B000000000001 /* MenuBarFeedback.swift */,
 				AC190212E9B000000000001 /* ActionCoordinator.swift */,
 				AC190112E9B000000000001 /* ActionPolicy.swift */,
-				AE1600212E9B000000000001 /* CleanupOutputChecks.swift */,
 				AE1600112E9B000000000001 /* AppleCleanupBackend.swift */,
 				AE1600012E9B000000000001 /* TextCleanup.swift */,
 				AF1700412E9B000000000001 /* KokoroSpeechSource.swift */,
@@ -310,7 +307,6 @@
 				AC190322E9B000000000001 /* MenuBarFeedback.swift in Sources */,
 				AC190222E9B000000000001 /* ActionCoordinator.swift in Sources */,
 				AC190122E9B000000000001 /* ActionPolicy.swift in Sources */,
-				AE1600222E9B000000000001 /* CleanupOutputChecks.swift in Sources */,
 				AE1600122E9B000000000001 /* AppleCleanupBackend.swift in Sources */,
 				AE1600022E9B000000000001 /* TextCleanup.swift in Sources */,
 				AF1700422E9B000000000001 /* KokoroSpeechSource.swift in Sources */,

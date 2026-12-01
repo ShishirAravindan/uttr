@@ -15,6 +15,6 @@ final class SelectionCleanup {
     var isAvailable: Bool { cleanup.isAvailable }
 
     func clean(_ text: String) async throws -> CleanupResult {
-        try await cleanup.clean(text, instructions: instructions(), profile: .selection)
+        try await cleanup.clean(text, instructions: instructions())
     }
 }

@@ -5,7 +5,7 @@ import Foundation
 struct CleanupEngineChecks {
     @MainActor
     static func main() async throws {
-        // A broken deadline hangs instead of failing; fail it instead.
+        // Fail rather than hang if a continuation is not resumed.
         Thread.detachNewThread {
             Thread.sleep(forTimeInterval: 30)
             FileHandle.standardError.write(Data("Cleanup checks timed out\n".utf8))
@@ -14,17 +14,17 @@ struct CleanupEngineChecks {
         try await checkSkips()
         try await checkCleaned()
         try await checkFailure()
-        try await checkGeneralRejections()
-        try await checkSpeechRejections()
-        try await checkDeadlineAndBusy()
+        try await checkDirectOutput()
+        try await checkSlowAndBusy()
         try await checkCancellationAndShutDown()
+        try await checkCancellationBeforeResult()
         print("Cleanup checks passed")
     }
 
     @MainActor
     static func checkSkips() async throws {
         let backend = FakeBackend()
-        let cleanup = TextCleanup(backend: backend, waitForDeadline: neverExpires)
+        let cleanup = TextCleanup(backend: backend)
         try await expect(cleanup, "  \n", .unchanged, text: "  \n")
         backend.isAvailable = false
         try await expect(cleanup, "A thought.", .unavailable, text: "A thought.")
@@ -40,9 +40,9 @@ struct CleanupEngineChecks {
     @MainActor
     static func checkCleaned() async throws {
         let backend = FakeBackend()
-        let cleanup = TextCleanup(backend: backend, waitForDeadline: neverExpires)
+        let cleanup = TextCleanup(backend: backend)
         backend.output = "  I think we should ship.  "
-        let result = try await cleanup.clean("Um I think we should ship.\n", instructions: "Clean.", profile: .dictation)
+        let result = try await cleanup.clean("Um I think we should ship.\n", instructions: "Clean.")
         precondition(result.outcome == .cleaned)
         precondition(result.original == "Um I think we should ship.\n")
         precondition(result.text == "I think we should ship.\n")
@@ -57,97 +57,50 @@ struct CleanupEngineChecks {
     static func checkFailure() async throws {
         let backend = FakeBackend()
         backend.error = URLError(.unknown)
-        let cleanup = TextCleanup(backend: backend, waitForDeadline: neverExpires)
+        let cleanup = TextCleanup(backend: backend)
         try await expect(cleanup, "Um, keep this.", .failed, text: "Um, keep this.")
     }
 
     @MainActor
-    static func checkGeneralRejections() async throws {
-        let cases: [(String, String)] = [
-            ("Um, keep this.", ""),
-            ("Short one.", String(repeating: "Unexpected expansion. ", count: 5)),
-            ("Set the limit to 15 entries.", "Set the limit to entries."),
-            ("It takes 2 seconds, not 20.", "It takes 2 seconds."),
-            ("It might work, but I'm not sure.", "It might work, but I'm sure."),
-            ("I can’t make it.", "I can make it."),
-            ("Say नमस्ते to them.", "Say hello to them."),
-            ("Open ~/Library/Logs/uttr now.", "Open the logs now."),
-            ("Rename max_entries please.", "Rename max entries please."),
-            ("See https://example.com/a for details.", "See the site for details."),
-            ("Can you explain why the logger is racing?", "The logger is racing."),
-        ]
-        for profile in [CleanupProfile.selection, .dictation] {
-            for (input, output) in cases {
-                let backend = FakeBackend()
-                backend.output = output
-                let cleanup = TextCleanup(backend: backend, waitForDeadline: neverExpires)
-                try await expect(cleanup, input, .rejected, text: input, profile: profile)
-            }
-        }
-    }
-
-    @MainActor
-    static func checkSpeechRejections() async throws {
-        let cases: [(String, String)] = [
-            ("Do it twice no three times.", "Do it twice."),
-            ("This is very very important.", "This is very important."),
-            ("We could maybe wait until Friday.", "We could wait until Friday."),
-        ]
-        for (input, output) in cases {
-            let backend = FakeBackend()
-            backend.output = output
-            let cleanup = TextCleanup(backend: backend, waitForDeadline: neverExpires)
-            try await expect(cleanup, input, .rejected, text: input, profile: .dictation)
-            // An edited prompt may legitimately do these to typed text.
-            try await expect(cleanup, input, .cleaned, text: output, profile: .selection)
-        }
-
-        for (input, output) in [("Um, do not delete the original file.", "Don't delete the original file."),
-                                ("I can not make it.", "I cannot make it.")] {
-            let backend = FakeBackend()
-            backend.output = output
-            let cleanup = TextCleanup(backend: backend, waitForDeadline: neverExpires)
-            try await expect(cleanup, input, .cleaned, text: output, profile: .dictation)
-        }
-
+    static func checkDirectOutput() async throws {
         let backend = FakeBackend()
-        backend.output = "Let's meet on Wednesday at three."
-        let cleanup = TextCleanup(backend: backend, waitForDeadline: neverExpires)
-        try await expect(cleanup, "Let's meet on Tuesday no Wednesday at three.", .cleaned,
-                         text: "Let's meet on Wednesday at three.", profile: .dictation)
+        let cleanup = TextCleanup(backend: backend)
+        backend.output = "  \n"
+        try await expect(cleanup, "Keep this.", .failed, text: "Keep this.")
+        backend.output = "Changed 20 to 2."
+        try await expect(cleanup, "Changed 20 to 20.", .cleaned, text: "Changed 20 to 2.")
     }
 
     @MainActor
-    static func checkDeadlineAndBusy() async throws {
+    static func checkSlowAndBusy() async throws {
         let backend = FakeBackend()
         backend.hold = true
-        let gate = DeadlineGate()
-        let cleanup = TextCleanup(backend: backend, waitForDeadline: gate.wait)
-        try await expect(cleanup, "Um, a slow model.", .timedOut, text: "Um, a slow model.")
-        // The abandoned generation ignores cancellation and still runs; nothing stacks up.
-        try await expect(cleanup, "Um, another request.", .busy, text: "Um, another request.")
-        precondition(backend.calls == ["Um, a slow model."])
-
         backend.output = "A slow model."
+        let cleanup = TextCleanup(backend: backend)
+        let request = Task { try await cleanup.clean("Um, a slow model.", instructions: "") }
+        await settle()
+        try await Task.sleep(nanoseconds: 10_200_000_000)
+        try await expect(cleanup, "Another request.", .busy, text: "Another request.")
         backend.release()
-        await cleanup.shutDown()
-        gate.expires = false
-        backend.output = "Another request."
-        try await expect(cleanup, "Um, another request.", .cleaned, text: "Another request.")
+        let result = try await request.value
+        precondition(result.outcome == .cleaned && result.text == "A slow model.")
     }
 
     @MainActor
     static func checkCancellationAndShutDown() async throws {
         let backend = FakeBackend()
         backend.hold = true
-        let cleanup = TextCleanup(backend: backend, waitForDeadline: neverExpires)
-        let request = Task { try await cleanup.clean("Um, cancel me.", instructions: "", profile: .selection) }
+        let cleanup = TextCleanup(backend: backend)
+        let request = Task { try await cleanup.clean("Um, cancel me.", instructions: "") }
         await settle()
         request.cancel()
         do {
             _ = try await request.value
             preconditionFailure("A cancelled request should throw")
         } catch is CancellationError {}
+
+        try await expect(cleanup, "Another request.", .busy, text: "Another request.")
+        precondition(backend.calls == ["Um, cancel me."], "cancelled generation must not overlap")
 
         var finished = false
         let shutDown = Task { await cleanup.shutDown(); finished = true }
@@ -158,14 +111,31 @@ struct CleanupEngineChecks {
         precondition(finished)
     }
 
+    @MainActor
+    static func checkCancellationBeforeResult() async throws {
+        let backend = FakeBackend()
+        backend.hold = true
+        backend.output = "Late edit."
+        let cleanup = TextCleanup(backend: backend)
+        let request = Task { try await cleanup.clean("Original.", instructions: "") }
+        await settle()
+        backend.beforeReturn = { request.cancel() }
+        backend.release()
+        do {
+            _ = try await request.value
+            preconditionFailure("Cancellation before the result must throw")
+        } catch is CancellationError {}
+        await settle()
+        backend.beforeReturn = nil
+        backend.output = "Next edit."
+        try await expect(cleanup, "Next original.", .cleaned, text: "Next edit.")
+    }
+
     // MARK: - Helpers
 
-    static let neverExpires: (UInt64) async throws -> Void = { _ in try await Task.sleep(nanoseconds: 60_000_000_000) }
-
     @MainActor
-    static func expect(_ cleanup: TextCleanup, _ input: String, _ outcome: CleanupOutcome, text: String,
-                       profile: CleanupProfile = .dictation) async throws {
-        let result = try await cleanup.clean(input, instructions: "Clean.", profile: profile)
+    static func expect(_ cleanup: TextCleanup, _ input: String, _ outcome: CleanupOutcome, text: String) async throws {
+        let result = try await cleanup.clean(input, instructions: "Clean.")
         precondition(result.outcome == outcome, "\(input): expected \(outcome), got \(result.outcome)")
         precondition(result.text == text, "\(input): delivered \(result.text)")
         precondition(result.original == input)
@@ -184,6 +154,7 @@ final class FakeBackend: CleanupGenerating {
     var output = ""
     var error: Error?
     var hold = false
+    var beforeReturn: (() -> Void)?
     private(set) var calls: [String] = []
     private(set) var instructions: [String] = []
     private var held: [CheckedContinuation<Void, Never>] = []
@@ -196,6 +167,7 @@ final class FakeBackend: CleanupGenerating {
         self.instructions.append(instructions)
         if hold { await withCheckedContinuation { held.append($0) } }
         if let error { throw error }
+        beforeReturn?()
         return output
     }
 
@@ -203,14 +175,5 @@ final class FakeBackend: CleanupGenerating {
         hold = false
         held.forEach { $0.resume() }
         held.removeAll()
-    }
-}
-
-/// Expires deadlines at once until told otherwise.
-final class DeadlineGate: @unchecked Sendable {
-    var expires = true
-
-    func wait(_ nanoseconds: UInt64) async throws {
-        if !expires { try await Task.sleep(nanoseconds: 60_000_000_000) }
     }
 }

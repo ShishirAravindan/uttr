@@ -123,8 +123,7 @@ cleanup:
   clean_dictation: false                          # clean dictation before pasting
 ```
 
-Settings → Cleanup edits the prompt; Restore default removes the key. The output
-checks in [Cleanup](cleanup.md#output-checks) apply whatever the prompt says.
+Settings → Cleanup edits the prompt; Restore default removes the key. Both selection and dictation use the same prompt and framing; see [Cleanup](cleanup.md).
 
 ## Full Example
 
