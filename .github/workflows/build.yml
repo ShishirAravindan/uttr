@@ -44,6 +44,12 @@ jobs:
             Tests/CleanupEngineChecks.swift -o "$RUNNER_TEMP/uttr-cleanup-checks"
           "$RUNNER_TEMP/uttr-cleanup-checks"
 
+      - name: Check local cleanup
+        run: |
+          swiftc -parse-as-library Swift/Logger.swift Swift/Cleanup/TextCleanup.swift Swift/Cleanup/LocalCleanupBackend.swift \
+            Tests/LocalCleanupChecks.swift -o "$RUNNER_TEMP/uttr-local-cleanup-checks"
+          python3 Tests/local_cleanup_stub.py "$RUNNER_TEMP/uttr-local-cleanup-checks"
+
       - name: Check Clipboard
         run: |
           swiftc Swift/ClipboardTransaction.swift Tests/ClipboardChecks.swift -o "$RUNNER_TEMP/uttr-clipboard-checks"
@@ -73,3 +79,10 @@ jobs:
             Swift/Speech/SpeechModels.swift Swift/Speech/TTSModelHost.swift Swift/Speech/VoiceModelFiles.swift Swift/Speech/SharedVoicePreparation.swift \
             Tests/ExpressiveSpeechChecks.swift -o "$RUNNER_TEMP/uttr-expressive-speech-checks"
           "$RUNNER_TEMP/uttr-expressive-speech-checks"
+
+      - name: Check Coordination
+        run: |
+          swiftc -parse-as-library Swift/Logger.swift Swift/Cleanup/TextCleanup.swift \
+            Swift/Speech/SpeechCompletion.swift Swift/Coordination/ActionPolicy.swift Swift/Coordination/ActionCoordinator.swift \
+            Tests/CoordinationChecks.swift -o "$RUNNER_TEMP/uttr-coordination-checks"
+          "$RUNNER_TEMP/uttr-coordination-checks"
