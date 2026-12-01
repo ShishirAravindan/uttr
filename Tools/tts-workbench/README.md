@@ -12,13 +12,16 @@ time.
 
 ```bash
 Tools/tts-workbench/setup.sh            # clones FluidAudio v0.18.5 into .fluidaudio/ and builds the CLI
-python3 Tools/tts-workbench/server.py   # http://127.0.0.1:8765
+uv run Tools/tts-workbench/server.py    # http://127.0.0.1:8765
 ```
+
+`server.py` declares its (empty) dependencies inline, so `uv run` needs no
+project setup, and `Tools/tts-workbench/server.py` runs it through uv directly.
+`python3 Tools/tts-workbench/server.py` works too.
 
 `setup.sh <tag>` builds another FluidAudio release. To use a CLI you built
 elsewhere, pass `--cli /path/to/fluidaudiocli` or set `FLUIDAUDIO_CLI`. The
-server needs only the python3 that ships with the Xcode command-line tools and
-listens on 127.0.0.1 only.
+server uses only the Python standard library and listens on 127.0.0.1 only.
 
 ## Controls
 
@@ -27,9 +30,12 @@ listens on 127.0.0.1 only.
 - **Per model:** only the flags that backend accepts are shown and sent.
   Selections, settings and text persist in the browser.
 - **Results:** each Generate adds a run. "Play latest in sequence" plays the
-  newest run in model order; starting one player pauses the others. Remove
-  drops one result, Remove run drops a whole run, and Clear results drops
-  them all (files stay in `runs/`).
+  newest run in model order; starting one player pauses the others. Each
+  result can be run again, downloaded, or removed; removing a result or a run
+  deletes its folder under `runs/`. Clear deletes every folder in `runs/`,
+  including earlier sessions, after a confirmation.
+- **Icons:** controls and timings are icons; hover or focus one for its label.
+  The info button opens a legend explaining each timing.
 
 ## Reading the numbers
 
@@ -47,6 +53,15 @@ Wall show for it.
   not show here; its Synth is the full-file time.
 - Chatterbox Turbo and Qwen3-TTS are not in FluidAudio. Compare them through
   uttr's Read Aloud settings with the same text.
+
+## Model storage
+
+FluidAudio keeps TTS models in `~/.cache/fluidaudio/Models/` and ASR models
+(Parakeet, used for WER) in `~/Library/Application Support/FluidAudio/Models/`.
+They stay until deleted. uttr isn't sandboxed and uses FluidAudio's defaults
+for Kokoro and Parakeet, so it shares those folders. Note that FluidAudio
+0.18.5 replaces cached Kokoro bundles that lack newer shape metadata, so
+running Kokoro here can update the files uttr loads.
 
 Models needing a reference recording (StyleTTS2, LuxTTS) and Inflect are left
 out. Outputs, the command and the log for each run are kept under `runs/`

@@ -70,6 +70,25 @@
   pre { background: var(--code); border-radius: 6px; padding: 8px; overflow: auto; max-height: 220px; white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; }
   .empty { color: var(--muted); padding: 30px; text-align: center; border: 1px dashed var(--line); border-radius: 12px; }
   .error { color: var(--bad); font-size: 12px; margin-top: 6px; }
+  .icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px; line-height: 1; }
+  .icon-btn.link { padding: 4px; }
+  .icon-btn svg, .stat svg, summary svg, .legend svg { width: 16px; height: 16px; flex: none; }
+  a.icon-btn { color: var(--accent); text-decoration: none; }
+  [data-tip] { position: relative; }
+  [data-tip]:hover::after, [data-tip]:focus-visible::after {
+    content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); font-size: 12px; font-weight: 400; line-height: 1.35;
+    padding: 5px 8px; border-radius: 6px; width: max-content; max-width: 260px; white-space: normal;
+    text-align: left; z-index: 20; pointer-events: none; }
+  .stat[data-tip]:hover::after, .stat[data-tip]:focus-visible::after { left: 0; transform: none; }
+  .stat { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); border-radius: 4px; }
+  .stat b { color: var(--text); }
+  .stat:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .actions { display: flex; gap: 2px; margin-top: 6px; }
+  summary { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+  .legend { display: grid; grid-template-columns: auto auto 1fr; gap: 6px 10px; align-items: center; margin-top: 10px; font-size: 12px; }
+  .legend b { font-weight: 600; }
+  .legend[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -93,7 +112,7 @@
       <div class="row">
         <label>Playback speed <input type="range" id="rate" min="0.5" max="2" step="0.05" value="1"></label>
         <span id="rate-value" class="muted">1.00×</span>
-        <button class="link" id="rate-reset">Reset</button>
+        <button class="link icon-btn" id="rate-reset" data-icon="reset" data-tip="Reset to 1×" aria-label="Reset playback speed"></button>
       </div>
       <div class="row">
         <label><input type="checkbox" id="pitch" checked> Keep pitch when changing speed</label>
@@ -113,7 +132,7 @@
     <section class="panel">
       <div class="row spread" style="margin-top:0">
         <h2 style="margin:0">Models</h2>
-        <span><button class="link" id="all">All</button><button class="link" id="none">None</button></span>
+        <span><button class="link icon-btn" id="all" data-icon="all" data-tip="Select all models" aria-label="Select all models"></button><button class="link icon-btn" id="none" data-icon="none" data-tip="Select no models" aria-label="Select no models"></button></span>
       </div>
       <div id="models"></div>
     </section>
@@ -123,16 +142,18 @@
     <section class="panel">
       <div class="row spread" style="margin-top:0">
         <div class="row" style="margin-top:0">
-          <button class="primary" id="generate">Generate</button>
-          <button id="cancel" disabled>Cancel</button>
+          <button class="primary icon-btn" id="generate" data-icon="generate" data-tip="Run the selected models on the text">Generate</button>
+          <button class="icon-btn" id="cancel" data-icon="cancel" data-tip="Cancel the remaining models" aria-label="Cancel" disabled></button>
         </div>
         <div class="row" style="margin-top:0">
-          <button id="play-all">Play latest in sequence</button>
-          <button id="stop">Stop</button>
-          <button class="link" id="clear">Clear results</button>
+          <button class="icon-btn" id="play-all" data-icon="sequence" data-tip="Play the latest run, one model after another" aria-label="Play latest run in sequence"></button>
+          <button class="icon-btn" id="stop" data-icon="stop" data-tip="Stop playback" aria-label="Stop playback"></button>
+          <button class="icon-btn" id="legend-toggle" data-icon="info" data-tip="What the timings mean" aria-label="What the timings mean" aria-expanded="false" aria-controls="legend"></button>
+          <button class="icon-btn" id="clear" data-icon="trash" data-tip="Clear all results and delete their audio files" aria-label="Clear all results and delete their audio files"></button>
         </div>
       </div>
-      <div class="muted" style="margin-top:8px">Models run one at a time so timings don't compete. The first run of a model downloads and compiles it, so run it twice for a warm number. Each run is a fresh process, so Wall includes loading every time; Synth is the warm number. Hover a timing for what it covers.</div>
+      <div class="muted" style="margin-top:8px">Models run one at a time so timings don't compete. The first run of a model downloads and compiles it, so run it twice for a warm number. Each run is a fresh process, so Wall includes loading every time; Synth is the warm number. Hover any icon for its label, or open the legend.</div>
+      <div class="legend" id="legend" hidden></div>
       <div class="error" id="error"></div>
     </section>
     <div id="results"><div class="empty">Pick models, then Generate.</div></div>
@@ -162,6 +183,55 @@ const el = (tag, attrs = {}, ...children) => {
   for (const c of children) if (c != null) node.append(c);
   return node;
 };
+
+// Lucide-style 24×24 stroke icons.
+const ICONS = {
+  generate: '<path d="M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4"/>',
+  cancel: '<circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/>',
+  sequence: '<path d="M3 6h11M3 12h8M3 18h8"/><path d="M15 13l6 3.5-6 3.5z"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  rerun: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+  all: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12l3 3 5-6"/>',
+  none: '<rect x="3" y="3" width="18" height="18" rx="2"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/>',
+  log: '<path d="M4 17l6-6-6-6M12 19h8"/>',
+  load: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  synth: '<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+  audio: '<path d="M2 12h3l2-6 3 12 3-9 2 6 2-3h5"/>',
+  rtfx: '<path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
+  wall: '<circle cx="12" cy="14" r="8"/><path d="M12 10v4l2 2M10 2h4"/>',
+  wer: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+};
+function icon(name) {
+  const span = document.createElement("span");
+  span.style.display = "inline-flex";
+  span.setAttribute("aria-hidden", "true");
+  span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+  return span;
+}
+function iconButton(name, label, onclick, extra = {}) {
+  return el("button", { class: "link icon-btn", "data-tip": label, "aria-label": label, onclick, ...extra }, icon(name));
+}
+document.querySelectorAll("[data-icon]").forEach((node) => node.prepend(icon(node.dataset.icon)));
+
+const METRICS = [
+  { key: "load", label: "Load", text: "Loading and compiling the model inside this CLI run. uttr pays this once per voice, not per read." },
+  { key: "synthesis", label: "Synth", text: "Generating the whole text with the model loaded. Closest to what a warm read costs in uttr." },
+  { key: "audio", label: "Audio", text: "Length of the generated audio." },
+  { key: "rtfx", label: "RTFx", text: "Real-time factor: audio length ÷ synthesis time. 10× means 10 s of speech in 1 s." },
+  { key: "wall", label: "Wall", text: "The whole CLI run: process start, load, synthesis, and for Kokoro and PocketTTS an ASR check." },
+  { key: "wer", label: "WER", text: "Word error rate from transcribing the output with Parakeet (Kokoro and PocketTTS only)." },
+];
+const METRIC_ICON = { load: "load", synthesis: "synth", audio: "audio", rtfx: "rtfx", wall: "wall", wer: "wer" };
+const legend = $("legend");
+for (const m of METRICS) legend.append(icon(METRIC_ICON[m.key]), el("b", { text: m.label }), el("span", { text: m.text }));
+$("legend-toggle").addEventListener("click", () => {
+  legend.hidden = !legend.hidden;
+  $("legend-toggle").setAttribute("aria-expanded", String(!legend.hidden));
+});
 
 let MODELS = [];
 let maxText = 5000;
@@ -331,17 +401,14 @@ function renderResult(job) {
   }
   if (r) {
     const t = r.timings || {};
-    const stat = (label, value, title) => el("span", { title }, label + " ", el("b", { text: value }));
-    children.push(el("div", { class: "stats" },
-      stat("Load", fmt(t.load), "Model load and compile inside the CLI process"),
-      stat("Synth", fmt(t.synthesis), "Synthesis of the whole text with the model loaded: closest to a warm read in uttr"),
-      stat("Audio", fmt(t.audio), "Length of the generated audio"),
-      stat("RTFx", t.rtfx != null ? t.rtfx.toFixed(1) + "×" : "–", "Audio length ÷ synthesis time"),
-      stat("Wall", fmt(r.wall), "Whole CLI run: process start, load, synthesis, and for Kokoro and PocketTTS an ASR check"),
-      t.wer != null ? stat("WER", (t.wer * 100).toFixed(1) + "%", "Word error rate from the CLI's ASR check") : null));
+    const values = { load: fmt(t.load), synthesis: fmt(t.synthesis), audio: fmt(t.audio),
+      rtfx: t.rtfx != null ? t.rtfx.toFixed(1) + "×" : "–", wall: fmt(r.wall), wer: t.wer != null ? (t.wer * 100).toFixed(1) + "%" : null };
+    children.push(el("div", { class: "stats" }, ...METRICS.filter((m) => values[m.key] != null).map((m) =>
+      el("span", { class: "stat", tabindex: "0", "data-tip": `${m.label}: ${m.text}`, "aria-label": `${m.label} ${values[m.key]}` },
+        icon(METRIC_ICON[m.key]), el("b", { text: values[m.key] })))));
     if (r.ok && t.load == null) children.push(el("div", { class: "muted", text: "This backend doesn't report load and synthesis timings." }));
     if (r.error) children.push(el("div", { class: "error", text: r.error }));
-    const details = el("details", {}, el("summary", { text: "Command and log" }),
+    const details = el("details", {}, el("summary", {}, icon("log"), "Command and log"),
       r.command ? el("pre", { text: "fluidaudiocli " + r.command }) : null,
       r.log ? el("pre", { text: r.log }) : null,
       r.metrics ? el("pre", { text: JSON.stringify(r.metrics, null, 2) }) : null);
@@ -349,9 +416,10 @@ function renderResult(job) {
     children.push(details);
   }
   if (job.state === "done" || job.state === "failed" || job.state === "cancelled") {
-    children.push(el("div", { class: "row" },
-      el("button", { class: "link", text: "Run again", onclick: () => runJobs([{ model: job.model, options: job.options, text: job.text }], job.batch) }),
-      el("button", { class: "link", text: "Remove", onclick: () => removeJob(job) })));
+    children.push(el("div", { class: "actions" },
+      iconButton("rerun", "Run again with the same settings", () => runJobs([{ model: job.model, options: job.options, text: job.text }], job.batch)),
+      r?.audio ? el("a", { class: "icon-btn link", href: r.audio, download: `${job.model}-${r.run}.wav`, "data-tip": "Download the WAV", "aria-label": "Download the WAV" }, icon("download")) : null,
+      iconButton("trash", "Remove this result and delete its audio", () => removeJob(job))));
   }
   card.replaceChildren(...children);
 }
@@ -359,7 +427,7 @@ function newBatch(text) {
   const batch = { text, cards: el("div", { class: "cards" }), jobs: [] };
   const head = el("div", { class: "batch-head" },
     el("span", { class: "batch-text", text: `${new Date().toLocaleTimeString()} — “${text.slice(0, 140)}${text.length > 140 ? "…" : ""}”` }),
-    el("button", { class: "link", text: "Remove run", onclick: () => removeBatch(batch) }));
+    iconButton("trash", "Remove this run and delete its audio", () => removeBatch(batch)));
   batch.node = el("div", { class: "batch" }, head, batch.cards);
   const results = $("results");
   if (!batches.length) results.replaceChildren();
@@ -371,8 +439,14 @@ function isBusy(job) { return job.state === "queued" || job.state === "running";
 function showEmptyIfNeeded() {
   if (!batches.length) $("results").replaceChildren(el("div", { class: "empty", text: "Pick models, then Generate." }));
 }
+function deleteRuns(runs) {
+  runs = runs.filter(Boolean);
+  if (!runs.length) return;
+  fetch("/api/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ runs }) }).catch(() => {});
+}
 function removeBatch(batch) {
   if (batch.jobs.some(isBusy)) return ($("error").textContent = "Cancel or wait for this run to finish before removing it.");
+  deleteRuns(batch.jobs.map((job) => job.result?.run));
   batch.jobs.forEach((job) => job.audio?.pause());
   batch.node.remove();
   batches.splice(batches.indexOf(batch), 1);
@@ -382,6 +456,7 @@ function removeJob(job) {
   const batch = job.batch;
   job.audio?.pause();
   job.card.remove();
+  deleteRuns([job.result?.run]);
   batch.jobs.splice(batch.jobs.indexOf(job), 1);
   if (!batch.jobs.length) removeBatch(batch);
 }
@@ -448,7 +523,9 @@ $("play-all").addEventListener("click", async () => {
   }
 });
 $("clear").addEventListener("click", () => {
-  if (running) return;
+  if (running) return ($("error").textContent = "Cancel or wait for the current run before clearing.");
+  if (!confirm("Clear all results and delete every saved audio file in runs/, including earlier sessions?")) return;
+  fetch("/api/clear", { method: "POST", body: "{}" }).catch(() => {});
   audios().forEach((a) => a.pause());
   batches.length = 0;
   showEmptyIfNeeded();

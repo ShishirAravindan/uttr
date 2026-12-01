@@ -1,10 +1,15 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.9"
+# dependencies = []
+# ///
 """Local workbench for comparing FluidAudio TTS backends.
 
 Serves a page on 127.0.0.1 that sends text to `fluidaudiocli tts` once per
 selected model and plays the resulting WAV files. Standard library only, so it
-runs with the python3 that ships with the Xcode command-line tools (3.9+).
+runs under uv or the python3 that ships with the Xcode command-line tools.
 
+    uv run Tools/tts-workbench/server.py [--cli PATH] [--port 8765]
     python3 Tools/tts-workbench/server.py [--cli PATH] [--port 8765]
 """
 
@@ -130,6 +135,7 @@ MODELS = [
     },
 ]
 MODELS_BY_ID = {m["id"]: m for m in MODELS}
+RUN_ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
 SAFE_TEXT_OPTION = re.compile(r"^[A-Za-z0-9_.\-]{0,64}$")
 # Release builds of the CLI log timings to the unified log only, so read the
 # JSON that --metrics writes instead of parsing console output.
@@ -176,6 +182,7 @@ class Workbench:
         self.cli = cli
         self.lock = threading.Lock()  # one synthesis at a time keeps timings comparable
         self.current = None
+        self.current_run = None
 
     def status(self):
         path = Path(self.cli)
@@ -212,6 +219,7 @@ class Workbench:
             process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                        text=True, cwd=str(out_dir))
             self.current = process
+            self.current_run = run_id
             try:
                 output, _ = process.communicate(timeout=RUN_TIMEOUT)
             except subprocess.TimeoutExpired:
@@ -220,6 +228,7 @@ class Workbench:
                 output += "\n[workbench] timed out after %d s" % RUN_TIMEOUT
             finally:
                 self.current = None
+                self.current_run = None
             wall = time.monotonic() - started
 
         (out_dir / "command.txt").write_text(" ".join(_quote(part) for part in command) + "\n")
@@ -250,6 +259,22 @@ class Workbench:
             "log": output[-6000:],
             "command": " ".join(_quote(part) for part in command[1:]),
         }
+
+    def delete(self, run_ids):
+        """Deletes the given runs' folders, or every run when run_ids is None."""
+        if run_ids is None:
+            run_ids = [p.name for p in RUNS.iterdir() if p.is_dir()] if RUNS.is_dir() else []
+        elif not isinstance(run_ids, list):
+            raise BadRequest("runs must be a list")
+        deleted = []
+        for run_id in run_ids:
+            if not isinstance(run_id, str) or not RUN_ID.match(run_id) or run_id == self.current_run:
+                continue
+            folder = RUNS / run_id
+            if folder.is_dir():
+                shutil.rmtree(str(folder), ignore_errors=True)
+                deleted.append(run_id)
+        return {"deleted": deleted}
 
     def cancel(self):
         process = self.current
@@ -297,6 +322,10 @@ def make_handler(workbench):
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if path == "/api/synthesize":
                     return self._json(workbench.synthesize(body))
+                if path == "/api/delete":
+                    return self._json(workbench.delete(body.get("runs")))
+                if path == "/api/clear":
+                    return self._json(workbench.delete(None))
                 if path == "/api/cancel":
                     return self._json({"cancelled": workbench.cancel()})
                 self.send_error(HTTPStatus.NOT_FOUND)
