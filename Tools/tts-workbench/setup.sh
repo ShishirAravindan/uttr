@@ -15,6 +15,8 @@ else
     git clone --depth 1 --branch "$TAG" https://github.com/FluidInference/FluidAudio.git "$SRC"
 fi
 
-swift build -c release --package-path "$SRC" --product fluidaudiocli
+# FluidAudio pulls a public binary artifact from GitHub; skip the keychain so
+# SwiftPM never asks for stored github.com credentials it does not need.
+swift build -c release --disable-keychain --package-path "$SRC" --product fluidaudiocli
 echo "Built $SRC/.build/release/fluidaudiocli ($TAG)"
 echo "Start the workbench: python3 $(dirname "$0")/server.py"
