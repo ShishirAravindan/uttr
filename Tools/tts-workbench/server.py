@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 import uuid
+import wave
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -130,7 +131,10 @@ MODELS = [
 ]
 MODELS_BY_ID = {m["id"]: m for m in MODELS}
 SAFE_TEXT_OPTION = re.compile(r"^[A-Za-z0-9_.\-]{0,64}$")
-TIMING = re.compile(r"^\s*(Load|Synthesis|Audio|Total|RTFx):\s*([0-9.]+)", re.MULTILINE)
+# Release builds of the CLI log timings to the unified log only, so read the
+# JSON that --metrics writes instead of parsing console output.
+METRIC_KEYS = {"load": "model_load_time_s", "synthesis": "inference_time_s", "audio": "audio_duration_s",
+               "rtfx": "realtime_speed", "total": "total_time_s", "wer": "wer"}
 
 
 class BadRequest(Exception):
@@ -198,10 +202,10 @@ class Workbench:
         out_dir.mkdir(parents=True)
         wav = out_dir / ("%s.wav" % model["id"])
         command = [self.cli, "tts", "--backend", model["id"], "--text", text, "--output", str(wav)] + flags
-        metrics_path = None
-        if request.get("asr"):
-            metrics_path = out_dir / "metrics.json"
-            command += ["--metrics", str(metrics_path)]
+        # Kokoro and PocketTTS also transcribe their output when --metrics is set,
+        # which adds to wall time but not to the load and synthesis timings.
+        metrics_path = out_dir / "metrics.json"
+        command += ["--metrics", str(metrics_path)]
 
         with self.lock:
             started = time.monotonic()
@@ -220,13 +224,19 @@ class Workbench:
 
         (out_dir / "command.txt").write_text(" ".join(_quote(part) for part in command) + "\n")
         (out_dir / "output.log").write_text(output)
-        timings = {key.lower(): float(value) for key, value in TIMING.findall(output)}
         metrics = None
-        if metrics_path and metrics_path.is_file():
+        if metrics_path.is_file():
             try:
                 metrics = json.loads(metrics_path.read_text())
             except ValueError:
                 metrics = None
+        timings = {}
+        for name, key in METRIC_KEYS.items():
+            value = (metrics or {}).get(key)
+            if isinstance(value, (int, float)):
+                timings[name] = float(value)
+        if "audio" not in timings:
+            timings["audio"] = _wav_seconds(wav)
         ok = process.returncode == 0 and wav.is_file() and wav.stat().st_size > 44
         return {
             "ok": ok,
@@ -247,6 +257,14 @@ class Workbench:
             process.terminate()
             return True
         return False
+
+
+def _wav_seconds(path):
+    try:
+        with wave.open(str(path), "rb") as audio:
+            return audio.getnframes() / float(audio.getframerate())
+    except (OSError, wave.Error, ZeroDivisionError):
+        return None
 
 
 def _quote(part):

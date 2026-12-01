@@ -106,10 +106,6 @@
         <span class="muted">Applies only to models that take a seed.</span>
       </div>
       <div class="row">
-        <label><input type="checkbox" id="asr"> ASR check</label>
-        <span class="muted">Passes <code>--metrics</code>: transcribes the output to report WER. Slower; downloads Parakeet once.</span>
-      </div>
-      <div class="row">
         <label><input type="checkbox" id="autoplay"> Play each result when it finishes</label>
       </div>
     </section>
@@ -136,7 +132,7 @@
           <button class="link" id="clear">Clear results</button>
         </div>
       </div>
-      <div class="muted" style="margin-top:8px">Models run one at a time so timings don't compete. The first run of a model downloads and compiles it, so run it twice for a warm number. Each run is a fresh process, so "Load" is included every time.</div>
+      <div class="muted" style="margin-top:8px">Models run one at a time so timings don't compete. The first run of a model downloads and compiles it, so run it twice for a warm number. Each run is a fresh process, so Wall includes loading every time; Synth is the warm number. Hover a timing for what it covers.</div>
       <div class="error" id="error"></div>
     </section>
     <div id="results"><div class="empty">Pick models, then Generate.</div></div>
@@ -208,7 +204,7 @@ if (savedPlayback) { $("rate").value = savedPlayback.rate; $("pitch").checked = 
 ["rate", "volume"].forEach((id) => $(id).addEventListener("input", syncPlayback));
 $("pitch").addEventListener("change", syncPlayback);
 $("rate-reset").addEventListener("click", () => { $("rate").value = 1; syncPlayback(); });
-for (const id of ["asr", "autoplay"]) {
+for (const id of ["autoplay"]) {
   $(id).checked = store.get(id, false);
   $(id).addEventListener("change", () => store.set(id, $(id).checked));
 }
@@ -335,14 +331,15 @@ function renderResult(job) {
   }
   if (r) {
     const t = r.timings || {};
-    const wer = r.metrics && (r.metrics.wer ?? r.metrics.asr_wer ?? r.metrics.word_error_rate);
+    const stat = (label, value, title) => el("span", { title }, label + " ", el("b", { text: value }));
     children.push(el("div", { class: "stats" },
-      el("span", {}, "Load ", el("b", { text: fmt(t.load) })),
-      el("span", {}, "Synth ", el("b", { text: fmt(t.synthesis) })),
-      el("span", {}, "Audio ", el("b", { text: fmt(t.audio) })),
-      el("span", {}, "RTFx ", el("b", { text: t.rtfx != null ? t.rtfx.toFixed(1) + "×" : "–" })),
-      el("span", {}, "Wall ", el("b", { text: fmt(r.wall) })),
-      wer != null ? el("span", {}, "WER ", el("b", { text: (wer * (wer <= 1 ? 100 : 1)).toFixed(1) + "%" })) : null));
+      stat("Load", fmt(t.load), "Model load and compile inside the CLI process"),
+      stat("Synth", fmt(t.synthesis), "Synthesis of the whole text with the model loaded: closest to a warm read in uttr"),
+      stat("Audio", fmt(t.audio), "Length of the generated audio"),
+      stat("RTFx", t.rtfx != null ? t.rtfx.toFixed(1) + "×" : "–", "Audio length ÷ synthesis time"),
+      stat("Wall", fmt(r.wall), "Whole CLI run: process start, load, synthesis, and for Kokoro and PocketTTS an ASR check"),
+      t.wer != null ? stat("WER", (t.wer * 100).toFixed(1) + "%", "Word error rate from the CLI's ASR check") : null));
+    if (r.ok && t.load == null) children.push(el("div", { class: "muted", text: "This backend doesn't report load and synthesis timings." }));
     if (r.error) children.push(el("div", { class: "error", text: r.error }));
     const details = el("details", {}, el("summary", { text: "Command and log" }),
       r.command ? el("pre", { text: "fluidaudiocli " + r.command }) : null,
@@ -353,20 +350,40 @@ function renderResult(job) {
   }
   if (job.state === "done" || job.state === "failed" || job.state === "cancelled") {
     children.push(el("div", { class: "row" },
-      el("button", { class: "link", text: "Run again", onclick: () => runJobs([{ model: job.model, options: job.options, text: job.text }], job.batch) })));
+      el("button", { class: "link", text: "Run again", onclick: () => runJobs([{ model: job.model, options: job.options, text: job.text }], job.batch) }),
+      el("button", { class: "link", text: "Remove", onclick: () => removeJob(job) })));
   }
   card.replaceChildren(...children);
 }
 function newBatch(text) {
   const batch = { text, cards: el("div", { class: "cards" }), jobs: [] };
   const head = el("div", { class: "batch-head" },
-    el("span", { class: "batch-text", text: `${new Date().toLocaleTimeString()} — “${text.slice(0, 140)}${text.length > 140 ? "…" : ""}”` }));
+    el("span", { class: "batch-text", text: `${new Date().toLocaleTimeString()} — “${text.slice(0, 140)}${text.length > 140 ? "…" : ""}”` }),
+    el("button", { class: "link", text: "Remove run", onclick: () => removeBatch(batch) }));
   batch.node = el("div", { class: "batch" }, head, batch.cards);
   const results = $("results");
   if (!batches.length) results.replaceChildren();
   results.prepend(batch.node);
   batches.unshift(batch);
   return batch;
+}
+function isBusy(job) { return job.state === "queued" || job.state === "running"; }
+function showEmptyIfNeeded() {
+  if (!batches.length) $("results").replaceChildren(el("div", { class: "empty", text: "Pick models, then Generate." }));
+}
+function removeBatch(batch) {
+  if (batch.jobs.some(isBusy)) return ($("error").textContent = "Cancel or wait for this run to finish before removing it.");
+  batch.jobs.forEach((job) => job.audio?.pause());
+  batch.node.remove();
+  batches.splice(batches.indexOf(batch), 1);
+  showEmptyIfNeeded();
+}
+function removeJob(job) {
+  const batch = job.batch;
+  job.audio?.pause();
+  job.card.remove();
+  batch.jobs.splice(batch.jobs.indexOf(job), 1);
+  if (!batch.jobs.length) removeBatch(batch);
 }
 async function runJobs(specs, batch) {
   if (running) return;
@@ -385,7 +402,7 @@ async function runJobs(specs, batch) {
     const ticker = setInterval(() => job.state === "running" && renderResult(job), 1000);
     try {
       const response = await fetch("/api/synthesize", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: job.model, text: job.text, options: job.options, asr: $("asr").checked }) });
+        body: JSON.stringify({ model: job.model, text: job.text, options: job.options }) });
       job.result = await response.json();
       job.state = job.result.ok ? "done" : (cancelRequested ? "cancelled" : "failed");
     } catch (error) {
@@ -432,8 +449,9 @@ $("play-all").addEventListener("click", async () => {
 });
 $("clear").addEventListener("click", () => {
   if (running) return;
+  audios().forEach((a) => a.pause());
   batches.length = 0;
-  $("results").replaceChildren(el("div", { class: "empty", text: "Pick models, then Generate." }));
+  showEmptyIfNeeded();
 });
 
 // ---------- boot ----------

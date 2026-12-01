@@ -23,15 +23,22 @@ listens on 127.0.0.1 only.
 ## Controls
 
 - **Global:** playback speed, keep pitch, and volume apply to every player.
-  "Seed for all" overrides the seed only for models that take one. "ASR check"
-  passes `--metrics`, which transcribes each output to report WER (slower;
-  downloads Parakeet once).
+  "Seed for all" overrides the seed only for models that take one.
 - **Per model:** only the flags that backend accepts are shown and sent.
   Selections, settings and text persist in the browser.
-- **Results:** each Generate adds a batch. "Play latest in sequence" plays the
-  newest batch in model order; starting one player pauses the others.
+- **Results:** each Generate adds a run. "Play latest in sequence" plays the
+  newest run in model order; starting one player pauses the others. Remove
+  drops one result, Remove run drops a whole run, and Clear results drops
+  them all (files stay in `runs/`).
 
 ## Reading the numbers
+
+Release builds of the CLI send their timing logs to the macOS unified log, not
+the terminal, so the server always passes `--metrics` and reads the JSON it
+writes. For Kokoro and PocketTTS, `--metrics` also transcribes the output with
+Parakeet to report WER (Parakeet downloads once); that adds to Wall but not to
+Load or Synth. PocketTTS small reports no timings, so only audio length and
+Wall show for it.
 
 - Each run is a fresh CLI process, so **Load** is paid every time. uttr keeps a
   loaded voice, so **Synth** is closer to what a warm read costs.
