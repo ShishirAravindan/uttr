@@ -307,7 +307,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                 discardAudio: { try? FileManager.default.removeItem(at: $0) },
                 dictationCleanupEnabled: { settings.cleanDictation },
                 cleanDictation: { text in
-                    (try? await cleanup.clean(text, instructions: settings.cleanupPrompt, profile: .dictation))
+                    (try? await cleanup.clean(text, instructions: settings.cleanupPrompt))
                         ?? .original(text, .failed)
                 },
                 accessibilityGranted: { AXIsProcessTrusted() },

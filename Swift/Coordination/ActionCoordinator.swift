@@ -385,8 +385,7 @@ final class ActionCoordinator {
         runs[run]?.audioFileName = audio
         setStage(run, .cleaning(run: run, target: target))
         sync()
-        // Bounded by the dictation profile's deadline; anything but a clean result
-        // delivers the transcript as it was.
+        // Anything but a clean result delivers the transcript as it was.
         let result = await services.cleanDictation(text)
         guard isActive(run) else { return }
         logger.log("Dictation cleanup: \(result.outcome.rawValue)", level: .info)

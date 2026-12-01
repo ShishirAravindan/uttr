@@ -1,7 +1,6 @@
 import Foundation
 
-/// Produces a cleaned version of some text. The engine owns deadlines and output checks;
-/// a backend only generates.
+/// Produces a cleaned version of some text.
 @MainActor
 protocol CleanupGenerating: AnyObject {
     var isAvailable: Bool { get }
@@ -45,7 +44,7 @@ enum CleanupPrompt {
 
 /// Why cleanup delivered what it did. Everything except `cleaned` delivers the original.
 enum CleanupOutcome: String {
-    case cleaned, unchanged, unavailable, unsupportedLanguage, tooLong, busy, timedOut, failed, rejected
+    case cleaned, unchanged, unavailable, unsupportedLanguage, tooLong, busy, failed
 }
 
 struct CleanupResult {
@@ -59,38 +58,22 @@ struct CleanupResult {
     }
 }
 
-/// What a caller can tolerate. Dictation holds up its paste; a selection cleanup is
-/// something the user explicitly asked for and waits on.
-struct CleanupProfile {
-    var timeout: TimeInterval
-    var checks: CleanupChecks
-
-    static let dictation = CleanupProfile(timeout: 2, checks: [.general, .speech])
-    static let selection = CleanupProfile(timeout: 10, checks: .general)
-}
-
-/// Cleans text with a backend, bounded by the profile's deadline. The deadline returns
-/// the original without waiting for a model that ignores cancellation; that generation
-/// stays owned, and requests made before it ends return `busy` instead of stacking up.
+/// Runs one generation at a time, retaining cancelled work until the backend finishes.
 @MainActor
 final class TextCleanup {
     /// The system model's context is small; longer text is left alone.
     nonisolated static let maxCharacters = 4000
 
     private let backend: CleanupGenerating
-    private let waitForDeadline: (UInt64) async throws -> Void
     private var generation: Task<Void, Never>?
 
-    init(backend: CleanupGenerating,
-         waitForDeadline: @escaping (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }) {
+    init(backend: CleanupGenerating) {
         self.backend = backend
-        self.waitForDeadline = waitForDeadline
     }
 
     var isAvailable: Bool { backend.isAvailable }
 
-    func clean(_ text: String, instructions: String, profile: CleanupProfile) async throws -> CleanupResult {
-        let started = ProcessInfo.processInfo.systemUptime
+    func clean(_ text: String, instructions: String) async throws -> CleanupResult {
         try Task.checkCancellation()
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return .original(text, .unchanged) }
@@ -101,23 +84,17 @@ final class TextCleanup {
 
         let pending = PendingCleanup()
         let backend = self.backend
-        let timeoutNanoseconds = profile.timeout * 1_000_000_000
-        let checks = profile.checks
         let task = Task { [weak self] in
             do {
                 let candidate = try await backend.generate(body, instructions: instructions)
                     .trimmingCharacters(in: .whitespacesAndNewlines)
-                var result: CleanupResult
-                if candidate.isEmpty || !checks.accepts(candidate, for: body) {
-                    result = .original(text, .rejected)
+                let result: CleanupResult
+                if candidate.isEmpty {
+                    result = .original(text, .failed)
                 } else if candidate == body {
                     result = .original(text, .unchanged)
                 } else {
                     result = CleanupResult(original: text, text: Self.rewrap(candidate, like: text), outcome: .cleaned)
-                }
-                // The deadline task can be scheduled late; a late result still loses.
-                if (ProcessInfo.processInfo.systemUptime - started) * 1_000_000_000 >= timeoutNanoseconds {
-                    result = .original(text, .timedOut)
                 }
                 pending.finish(.success(result))
             } catch {
@@ -126,18 +103,10 @@ final class TextCleanup {
             self?.generation = nil
         }
         generation = task
-        let waitForDeadline = self.waitForDeadline
 
-        return try await withTaskCancellationHandler {
+        let result = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 pending.attach(continuation)
-                pending.deadline = Task {
-                    let elapsed = (ProcessInfo.processInfo.systemUptime - started) * 1_000_000_000
-                    let remaining = UInt64(max(0, timeoutNanoseconds - elapsed))
-                    do { try await waitForDeadline(remaining) } catch { return }
-                    pending.finish(.success(.original(text, .timedOut)))
-                    task.cancel()
-                }
             }
         } onCancel: {
             Task { @MainActor in
@@ -145,6 +114,8 @@ final class TextCleanup {
                 task.cancel()
             }
         }
+        try Task.checkCancellation()
+        return result
     }
 
     /// Cancels outstanding work and waits for it, so teardown never races a generation.
@@ -161,13 +132,10 @@ final class TextCleanup {
     }
 }
 
-/// Delivers exactly one result, whichever of generation, deadline, or cancellation
+/// Delivers exactly one result, whichever of generation or cancellation
 /// finishes first, even if it finishes before the caller starts waiting.
 @MainActor
 private final class PendingCleanup {
-    var deadline: Task<Void, Never>? {
-        didSet { if result != nil { deadline?.cancel() } }
-    }
     private var continuation: CheckedContinuation<CleanupResult, Error>?
     private var result: Result<CleanupResult, Error>?
 
@@ -182,8 +150,6 @@ private final class PendingCleanup {
     func finish(_ result: Result<CleanupResult, Error>) {
         guard self.result == nil else { return }
         self.result = result
-        deadline?.cancel()
-        deadline = nil
         continuation?.resume(with: result)
         continuation = nil
     }
@@ -198,9 +164,7 @@ extension CleanupOutcome {
         case .tooLong: return "Selection is too long to clean up (over \(TextCleanup.maxCharacters) characters)"
         case .unsupportedLanguage: return "Cleanup doesn't support this language"
         case .busy: return "Cleanup is still finishing the last request"
-        case .timedOut: return "Cleanup took too long"
         case .failed: return "Cleanup failed"
-        case .rejected: return "Cleanup would have lost content, so the selection was left as is"
         }
     }
 }

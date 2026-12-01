@@ -103,8 +103,7 @@ your voice choice stays selected for the next read.
 Select text in any app and press `⌥C`. uttr cleans it with Apple's on-device
 model and pastes the result over the selection: spelling, punctuation and
 capitalization are fixed and fillers like "um" removed, keeping your words and
-meaning. If the cleanup would lose content (a number, a negation, a question),
-times out after 10 seconds, or can't run, the selection is left as it was and a
+meaning. If cleanup fails, returns a blank response, or can't run, the selection is left as it was and a
 notification says why. If you switch to another app before the cleaned text is
 ready, it is not pasted; it is left on the clipboard instead. History keeps the
 cleaned text. Cleanup needs Apple
@@ -113,8 +112,8 @@ Intelligence on macOS 26 or later; Settings → Cleanup edits the prompt.
 ### Clean Up Dictation
 
 Settings → Cleanup → **Clean up dictation** (off by default) cleans each
-dictation with the same prompt before pasting it. It adds up to 2 seconds; if
-cleanup can't finish or would lose content, the transcript is pasted as it was.
+dictation with the same prompt before pasting it. If cleanup fails or can't run,
+the transcript is pasted as it was.
 The history card shows the cleaned text, with the original transcription under
 a disclosure.
 

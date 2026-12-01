@@ -18,8 +18,7 @@ Silicon. Model preparation can download files; transcription itself runs locally
    and hands back a temporary WAV at the input's native format.
 3. A coordinator-owned task calls `FluidAudioProvider.transcribe(audioFileURL:)`.
 4. If Clean up dictation is on, the coordinator runs `TextCleanup` with the
-   `.dictation` profile, which returns within 2 seconds with either cleaned text
-   or the transcript ([Cleanup](cleanup.md)).
+   shared prompt, returning either cleaned text or the transcript ([Cleanup](cleanup.md)).
 5. The coordinator queues a history update and delivers the text. Delivery checks
    that the app in front is still the one the action started in; if not, nothing is
    pasted, the text is left on the clipboard, and the menu-bar icon flashes a clipboard symbol instead of the checkmark. Otherwise `PasteManager` uses the
@@ -80,7 +79,7 @@ task owned by `AppDelegate`.
 | `MenuBarIconManager.swift`, `NotificationManager.swift` | Status feedback |
 | `Transcription/TranscriptionProvider.swift` | Provider protocol and factory |
 | `Transcription/FluidAudioProvider.swift` | Parakeet v2/v3 preparation, inference, teardown |
-| `Cleanup/TextCleanup.swift`, `Cleanup/CleanupOutputChecks.swift`, `Cleanup/AppleCleanupBackend.swift` | On-device text cleanup with deadlines and output checks. See [Cleanup](cleanup.md). |
+| `Cleanup/TextCleanup.swift`, `Cleanup/AppleCleanupBackend.swift` | On-device text cleanup. See [Cleanup](cleanup.md). |
 | `Cleanup/SelectionCleanup.swift` | The cleanup step of ⌥C; the coordinator reads the selection and delivers the result |
 | `Selection/SelectionReader.swift` | Reads the frontmost selection with a Cmd+C round trip, waiting up to about 0.75 s for slow apps and restoring the clipboard unless it changed; used by the coordinator for ⌥R and ⌥C |
 | `Speech/SpeechEngine.swift`, `Speech/ReadAloud.swift` | Read-aloud: the `SpeechEngine` protocol with the system voice, and the voice owner that switches voices between reads |
@@ -124,7 +123,7 @@ requires a prepared manager, and `teardown()` calls its cleanup method.
 | Kokoro voice models | FluidAudio's cache under `~/.cache/fluidaudio/Models/`, about 320 MB; downloaded the first time ⌥R is used, loaded on the first ⌥R of each launch |
 
 The coordinator requests a history update before attempting paste. With dictation
-cleanup on, that happens after cleanup; a quit during those 2 seconds saves the
+cleanup on, that happens after cleanup; a quit during cleanup saves the
 transcript as it was. HistoryManager
 queues the list update and JSON write on the main queue; persistence is not a
 prerequisite for posting paste events. History can recover a failed insertion. Its current writes are not coordinated across simultaneous app

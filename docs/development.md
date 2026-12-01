@@ -25,8 +25,7 @@ uttr/
 │   ├── Transcription/              # Provider protocol + implementations
 │   └── ...
 ├── docs/                           # Documentation
-├── Tests/                          # Standalone checks; cleanup evaluation corpus in Fixtures/
-├── Tools/CleanupEvaluation.swift   # Local cleanup evaluation with the on-device model
+├── Tests/                          # Standalone checks
 ├── .github/workflows/              # PR build and release automation
 ├── uttr.xcodeproj/                 # Xcode project
 └── README.md
@@ -133,7 +132,7 @@ swiftc Swift/Logger.swift Tests/LoggerChecks.swift -o /tmp/uttr-logger-checks
 /tmp/uttr-logger-checks
 swiftc Swift/Logger.swift Swift/HistoryManager.swift Tests/HistoryChecks.swift -o /tmp/uttr-history-checks
 /tmp/uttr-history-checks
-swiftc -parse-as-library Swift/Cleanup/TextCleanup.swift Swift/Cleanup/CleanupOutputChecks.swift \
+swiftc -parse-as-library Swift/Cleanup/TextCleanup.swift \
   Tests/CleanupEngineChecks.swift -o /tmp/uttr-cleanup-checks
 /tmp/uttr-cleanup-checks
 swiftc Swift/ClipboardTransaction.swift Tests/ClipboardChecks.swift -o /tmp/uttr-clipboard-checks
@@ -153,7 +152,7 @@ swiftc -parse-as-library Swift/Speech/SpeechCompletion.swift Swift/Speech/Speech
   Tests/ExpressiveSpeechChecks.swift -o /tmp/uttr-expressive-speech-checks
 /tmp/uttr-expressive-speech-checks
 
-swiftc -parse-as-library Swift/Logger.swift Swift/Cleanup/TextCleanup.swift Swift/Cleanup/CleanupOutputChecks.swift \
+swiftc -parse-as-library Swift/Logger.swift Swift/Cleanup/TextCleanup.swift \
   Swift/Speech/SpeechCompletion.swift Swift/Coordination/ActionPolicy.swift Swift/Coordination/ActionCoordinator.swift \
   Tests/CoordinationChecks.swift -o /tmp/uttr-coordination-checks
 /tmp/uttr-coordination-checks
@@ -163,7 +162,7 @@ The clipboard check uses a private named pasteboard, never the general one. The
 selection and speech checks use fake voices: they never post Cmd+C, read the
 clipboard, or play audio. The coordination check drives the action coordinator with
 fake capture, models, selection, speech, paste, and focus. The evaluation with the
-real model is described in [Cleanup](cleanup.md#evaluation).
+cleanup flow is described in [Cleanup](cleanup.md).
 
 ## Code Style
 
