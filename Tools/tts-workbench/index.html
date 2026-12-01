@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TTS Workbench</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --panel: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --line: #e2e2e0;
+    --accent: #2f6fe4; --accent-text: #ffffff; --ok: #1f8a4c; --warn: #b26a00; --bad: #c7362f;
+    --chip: #eeeeec; --code: #f2f2f0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161617; --panel: #1f1f21; --text: #f2f2f2; --muted: #9a9aa0; --line: #2f2f33;
+      --accent: #5b8ff0; --accent-text: #0b0b0c; --ok: #4cc283; --warn: #e3a33b; --bad: #f0716a;
+      --chip: #2a2a2d; --code: #26262a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 18px 24px 6px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .status { font-size: 12px; color: var(--muted); }
+  .status.bad { color: var(--bad); }
+  main { display: grid; grid-template-columns: minmax(320px, 440px) 1fr; gap: 18px; padding: 12px 24px 40px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px 16px 32px; } header { padding: 16px 16px 4px; } }
+  section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  textarea { width: 100%; min-height: 130px; resize: vertical; font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  select, input[type=number], input[type=text] { font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; min-width: 0; }
+  input[type=number] { width: 92px; }
+  label { display: inline-flex; align-items: center; gap: 6px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .spread { justify-content: space-between; }
+  .muted { color: var(--muted); font-size: 12px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--chip); color: var(--text);
+    border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.link { background: none; border: none; color: var(--accent); padding: 2px 4px; }
+  .model { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-top: 8px; }
+  .model.on { border-color: var(--accent); }
+  .model-head { display: flex; gap: 8px; align-items: flex-start; }
+  .model-head input { margin-top: 3px; }
+  .model-name { font-weight: 600; }
+  .badge { font-size: 11px; padding: 1px 6px; border-radius: 99px; background: var(--chip); color: var(--muted); margin-left: 6px; font-weight: 500; }
+  .options { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 8px 0 0 24px; }
+  .model:not(.on) .options { display: none; }
+  .options .hint { grid-column: 2; margin-top: -4px; }
+  .override { color: var(--warn); font-size: 12px; }
+  input[type=range] { width: 160px; }
+  .batch { margin-bottom: 18px; }
+  .batch-head { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+  .batch-text { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .card.playing { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .card-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .state { font-size: 12px; color: var(--muted); }
+  .state.ok { color: var(--ok); } .state.bad { color: var(--bad); } .state.run { color: var(--warn); }
+  audio { width: 100%; margin-top: 8px; height: 34px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .stats b { font-weight: 600; }
+  .opts { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  details { margin-top: 6px; font-size: 12px; }
+  pre { background: var(--code); border-radius: 6px; padding: 8px; overflow: auto; max-height: 220px; white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; }
+  .empty { color: var(--muted); padding: 30px; text-align: center; border: 1px dashed var(--line); border-radius: 12px; }
+  .error { color: var(--bad); font-size: 12px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TTS Workbench</h1>
+  <span class="status" id="cli-status">Connecting…</span>
+</header>
+<main>
+  <div>
+    <section class="panel">
+      <h2>Text</h2>
+      <div class="row" style="margin-top:0">
+        <label>Preset <select id="preset"></select></label>
+        <span class="muted" id="count"></span>
+      </div>
+      <textarea id="text" spellcheck="false" style="margin-top:8px"></textarea>
+    </section>
+
+    <section class="panel">
+      <h2>Global</h2>
+      <div class="row">
+        <label>Playback speed <input type="range" id="rate" min="0.5" max="2" step="0.05" value="1"></label>
+        <span id="rate-value" class="muted">1.00×</span>
+        <button class="link" id="rate-reset">Reset</button>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="pitch" checked> Keep pitch when changing speed</label>
+      </div>
+      <div class="row">
+        <label>Volume <input type="range" id="volume" min="0" max="1" step="0.05" value="1"></label>
+      </div>
+      <div class="row">
+        <label>Seed for all <input type="number" id="global-seed" min="0" placeholder="per model"></label>
+        <span class="muted">Applies only to models that take a seed.</span>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="asr"> ASR check</label>
+        <span class="muted">Passes <code>--metrics</code>: transcribes the output to report WER. Slower; downloads Parakeet once.</span>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="autoplay"> Play each result when it finishes</label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="row spread" style="margin-top:0">
+        <h2 style="margin:0">Models</h2>
+        <span><button class="link" id="all">All</button><button class="link" id="none">None</button></span>
+      </div>
+      <div id="models"></div>
+    </section>
+  </div>
+
+  <div>
+    <section class="panel">
+      <div class="row spread" style="margin-top:0">
+        <div class="row" style="margin-top:0">
+          <button class="primary" id="generate">Generate</button>
+          <button id="cancel" disabled>Cancel</button>
+        </div>
+        <div class="row" style="margin-top:0">
+          <button id="play-all">Play latest in sequence</button>
+          <button id="stop">Stop</button>
+          <button class="link" id="clear">Clear results</button>
+        </div>
+      </div>
+      <div class="muted" style="margin-top:8px">Models run one at a time so timings don't compete. The first run of a model downloads and compiles it, so run it twice for a warm number. Each run is a fresh process, so "Load" is included every time.</div>
+      <div class="error" id="error"></div>
+    </section>
+    <div id="results"><div class="empty">Pick models, then Generate.</div></div>
+  </div>
+</main>
+
+<script>
+const PRESETS = {
+  "Short sentence": "Honestly, I didn't expect the build to pass on the first try. Let's ship it before anything else breaks.",
+  "Paragraph": "Select text in any app and press Option R to hear it. The first sentence should start quickly, and the rest should follow without gaps. Long passages are split into chunks, so synthesis stays a step ahead of playback. If you press Option R again, reading stops right away, and starting a dictation always takes priority over speech.",
+  "Expressive (Nano tags)": "Well that went better than expected [chuckle], see you tomorrow. [sigh] I suppose we should fix the other bug too.",
+  "Technical": "Set RETRY_COUNT to 3, open ~/Library/Application Support/uttr/config.yaml, and visit https://example.com/v2.1 at 10:45 on 12/01.",
+  "Question and hedges": "Could this maybe be a race condition? I'm not sure, but it might only happen on the built-in microphone.",
+  "Custom": "",
+};
+const store = {
+  get(key, fallback) { try { const v = localStorage.getItem("ttswb." + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem("ttswb." + key, JSON.stringify(value)); } catch {} },
+};
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...children) => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v; else if (k === "text") node.textContent = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v); else node.setAttribute(k, v);
+  }
+  for (const c of children) if (c != null) node.append(c);
+  return node;
+};
+
+let MODELS = [];
+let maxText = 5000;
+const selected = new Set(store.get("selected", ["kokoro-ane", "chatterbox-nano", "pocket", "supertonic3"]));
+const optionValues = store.get("options", {});   // { modelId: { flag: value } }
+const batches = [];
+let running = false, cancelRequested = false, sequence = null;
+
+// ---------- text ----------
+const presetSelect = $("preset");
+for (const name of Object.keys(PRESETS)) presetSelect.append(el("option", { value: name, text: name }));
+$("text").value = store.get("text", PRESETS["Short sentence"]);
+presetSelect.value = Object.keys(PRESETS).find((k) => PRESETS[k] === $("text").value) || "Custom";
+presetSelect.addEventListener("change", () => {
+  if (presetSelect.value !== "Custom") $("text").value = PRESETS[presetSelect.value];
+  onText();
+});
+function onText() {
+  const n = $("text").value.length;
+  $("count").textContent = `${n} / ${maxText}`;
+  $("count").style.color = n > maxText ? "var(--bad)" : "";
+  store.set("text", $("text").value);
+}
+$("text").addEventListener("input", () => { presetSelect.value = "Custom"; onText(); });
+
+// ---------- global playback ----------
+function audios() { return [...document.querySelectorAll("#results audio")]; }
+function applyPlayback(audio) {
+  audio.playbackRate = Number($("rate").value);
+  audio.preservesPitch = $("pitch").checked;
+  audio.volume = Number($("volume").value);
+}
+function syncPlayback() {
+  $("rate-value").textContent = Number($("rate").value).toFixed(2) + "×";
+  audios().forEach(applyPlayback);
+  store.set("playback", { rate: $("rate").value, pitch: $("pitch").checked, volume: $("volume").value });
+}
+const savedPlayback = store.get("playback", null);
+if (savedPlayback) { $("rate").value = savedPlayback.rate; $("pitch").checked = savedPlayback.pitch; $("volume").value = savedPlayback.volume; }
+["rate", "volume"].forEach((id) => $(id).addEventListener("input", syncPlayback));
+$("pitch").addEventListener("change", syncPlayback);
+$("rate-reset").addEventListener("click", () => { $("rate").value = 1; syncPlayback(); });
+for (const id of ["asr", "autoplay"]) {
+  $(id).checked = store.get(id, false);
+  $(id).addEventListener("change", () => store.set(id, $(id).checked));
+}
+$("global-seed").value = store.get("globalSeed", "");
+$("global-seed").addEventListener("input", () => { store.set("globalSeed", $("global-seed").value); renderModels(); });
+
+// Pause every other player when one starts, so comparisons don't overlap.
+document.addEventListener("play", (event) => {
+  if (!(event.target instanceof HTMLAudioElement)) return;
+  applyPlayback(event.target);
+  audios().forEach((a) => { if (a !== event.target) a.pause(); });
+  document.querySelectorAll(".card.playing").forEach((c) => c.classList.remove("playing"));
+  event.target.closest(".card")?.classList.add("playing");
+}, true);
+document.addEventListener("pause", (event) => {
+  if (event.target instanceof HTMLAudioElement) event.target.closest(".card")?.classList.remove("playing");
+}, true);
+
+// ---------- models ----------
+function seedOption(model) { return model.options.find((o) => o.flag === "--seed"); }
+function valueFor(model, option) {
+  const saved = optionValues[model.id]?.[option.flag];
+  return saved === undefined ? option.default : saved;
+}
+function setValue(model, option, value) {
+  (optionValues[model.id] ||= {})[option.flag] = value;
+  store.set("options", optionValues);
+}
+function optionInput(model, option) {
+  const value = valueFor(model, option);
+  let input;
+  if (option.type === "choice") {
+    input = el("select");
+    for (const c of option.choices) input.append(el("option", { value: c, text: c }));
+    input.value = value;
+    input.addEventListener("change", () => setValue(model, option, input.value));
+  } else if (option.type === "flag") {
+    input = el("input", { type: "checkbox" });
+    input.checked = !!value;
+    input.addEventListener("change", () => setValue(model, option, input.checked));
+  } else if (option.type === "text") {
+    input = el("input", { type: "text", value: value ?? "", placeholder: option.hint || "" });
+    input.addEventListener("input", () => setValue(model, option, input.value));
+  } else {
+    input = el("input", { type: "number", min: option.min, max: option.max, step: option.step || 1,
+      value: value ?? "", placeholder: option.hint || "" });
+    input.addEventListener("input", () => setValue(model, option, input.value === "" ? null : input.value));
+    if (option.flag === "--seed" && $("global-seed").value !== "") input.disabled = true;
+  }
+  return input;
+}
+function renderModels() {
+  const root = $("models");
+  root.replaceChildren();
+  for (const model of MODELS) {
+    const on = selected.has(model.id);
+    const checkbox = el("input", { type: "checkbox", id: "m-" + model.id });
+    checkbox.checked = on;
+    checkbox.addEventListener("change", () => {
+      checkbox.checked ? selected.add(model.id) : selected.delete(model.id);
+      store.set("selected", [...selected]);
+      card.classList.toggle("on", checkbox.checked);
+    });
+    const options = el("div", { class: "options" });
+    for (const option of model.options) {
+      const input = optionInput(model, option);
+      if (option.type === "flag") {
+        options.append(el("span"), el("label", {}, input, option.label));
+      } else {
+        options.append(el("span", { class: "muted", text: option.label }), input);
+        if (option.flag === "--seed" && $("global-seed").value !== "") {
+          options.append(el("span", { class: "override hint", text: `Using global seed ${$("global-seed").value}` }));
+        } else if (option.hint && option.type !== "text" && option.type !== "int" && option.type !== "float") {
+          options.append(el("span", { class: "muted hint", text: option.hint }));
+        }
+      }
+    }
+    if (!model.options.length) options.append(el("span", { class: "muted", text: "No settings" }));
+    const card = el("div", { class: "model" + (on ? " on" : "") },
+      el("label", { class: "model-head", for: "m-" + model.id }, checkbox,
+        el("div", {},
+          el("span", { class: "model-name", text: model.name }),
+          model.badge ? el("span", { class: "badge", text: model.badge }) : null,
+          el("div", { class: "muted", text: model.note }))),
+      options);
+    root.append(card);
+  }
+}
+$("all").addEventListener("click", () => { MODELS.forEach((m) => selected.add(m.id)); store.set("selected", [...selected]); renderModels(); });
+$("none").addEventListener("click", () => { selected.clear(); store.set("selected", []); renderModels(); });
+
+function optionsFor(model) {
+  const options = {};
+  for (const option of model.options) options[option.flag] = valueFor(model, option);
+  const globalSeed = $("global-seed").value;
+  if (globalSeed !== "" && seedOption(model)) options["--seed"] = globalSeed;
+  return options;
+}
+function describe(model, options) {
+  return model.options
+    .filter((o) => options[o.flag] !== null && options[o.flag] !== "" && options[o.flag] !== undefined && options[o.flag] !== false)
+    .map((o) => o.type === "flag" ? o.label.split(" (")[0] : `${o.label.toLowerCase()} ${options[o.flag]}`)
+    .join(" · ");
+}
+
+// ---------- runs ----------
+function fmt(seconds) { return seconds == null ? "–" : seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${seconds.toFixed(2)} s`; }
+function renderResult(job) {
+  const card = job.card;
+  const model = MODELS.find((m) => m.id === job.model);
+  const state = { queued: ["Queued", ""], running: ["Running…", "run"], done: ["Done", "ok"], failed: ["Failed", "bad"], cancelled: ["Cancelled", "bad"] }[job.state];
+  const children = [
+    el("div", { class: "card-head" },
+      el("span", { class: "model-name", text: model.name }),
+      el("span", { class: "state " + state[1], text: job.state === "running" ? `Running… ${Math.round((Date.now() - job.started) / 1000)} s` : state[0] })),
+    el("div", { class: "opts", text: describe(model, job.options) || "defaults" }),
+  ];
+  const r = job.result;
+  if (r?.audio) {
+    const audio = el("audio", { controls: "", preload: "auto", src: r.audio });
+    applyPlayback(audio);
+    job.audio = audio;
+    children.push(audio);
+  }
+  if (r) {
+    const t = r.timings || {};
+    const wer = r.metrics && (r.metrics.wer ?? r.metrics.asr_wer ?? r.metrics.word_error_rate);
+    children.push(el("div", { class: "stats" },
+      el("span", {}, "Load ", el("b", { text: fmt(t.load) })),
+      el("span", {}, "Synth ", el("b", { text: fmt(t.synthesis) })),
+      el("span", {}, "Audio ", el("b", { text: fmt(t.audio) })),
+      el("span", {}, "RTFx ", el("b", { text: t.rtfx != null ? t.rtfx.toFixed(1) + "×" : "–" })),
+      el("span", {}, "Wall ", el("b", { text: fmt(r.wall) })),
+      wer != null ? el("span", {}, "WER ", el("b", { text: (wer * (wer <= 1 ? 100 : 1)).toFixed(1) + "%" })) : null));
+    if (r.error) children.push(el("div", { class: "error", text: r.error }));
+    const details = el("details", {}, el("summary", { text: "Command and log" }),
+      r.command ? el("pre", { text: "fluidaudiocli " + r.command }) : null,
+      r.log ? el("pre", { text: r.log }) : null,
+      r.metrics ? el("pre", { text: JSON.stringify(r.metrics, null, 2) }) : null);
+    if (!r.ok) details.open = true;
+    children.push(details);
+  }
+  if (job.state === "done" || job.state === "failed" || job.state === "cancelled") {
+    children.push(el("div", { class: "row" },
+      el("button", { class: "link", text: "Run again", onclick: () => runJobs([{ model: job.model, options: job.options, text: job.text }], job.batch) })));
+  }
+  card.replaceChildren(...children);
+}
+function newBatch(text) {
+  const batch = { text, cards: el("div", { class: "cards" }), jobs: [] };
+  const head = el("div", { class: "batch-head" },
+    el("span", { class: "batch-text", text: `${new Date().toLocaleTimeString()} — “${text.slice(0, 140)}${text.length > 140 ? "…" : ""}”` }));
+  batch.node = el("div", { class: "batch" }, head, batch.cards);
+  const results = $("results");
+  if (!batches.length) results.replaceChildren();
+  results.prepend(batch.node);
+  batches.unshift(batch);
+  return batch;
+}
+async function runJobs(specs, batch) {
+  if (running) return;
+  running = true; cancelRequested = false;
+  $("generate").disabled = true; $("cancel").disabled = false; $("error").textContent = "";
+  const jobs = specs.map((spec) => {
+    const job = { ...spec, batch, state: "queued", card: el("div", { class: "card" }) };
+    batch.cards.append(job.card);
+    batch.jobs.push(job);
+    renderResult(job);
+    return job;
+  });
+  for (const job of jobs) {
+    if (cancelRequested) { job.state = "cancelled"; renderResult(job); continue; }
+    job.state = "running"; job.started = Date.now(); renderResult(job);
+    const ticker = setInterval(() => job.state === "running" && renderResult(job), 1000);
+    try {
+      const response = await fetch("/api/synthesize", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: job.model, text: job.text, options: job.options, asr: $("asr").checked }) });
+      job.result = await response.json();
+      job.state = job.result.ok ? "done" : (cancelRequested ? "cancelled" : "failed");
+    } catch (error) {
+      job.result = { ok: false, error: String(error) };
+      job.state = "failed";
+    }
+    clearInterval(ticker);
+    renderResult(job);
+    if (job.audio && $("autoplay").checked && !cancelRequested) {
+      await new Promise((resolve) => { job.audio.addEventListener("ended", resolve, { once: true }); job.audio.addEventListener("pause", resolve, { once: true }); job.audio.play().catch(resolve); });
+    }
+  }
+  running = false;
+  $("generate").disabled = false; $("cancel").disabled = true;
+}
+$("generate").addEventListener("click", () => {
+  const text = $("text").value;
+  if (!text.trim()) return ($("error").textContent = "Enter some text.");
+  if (text.length > maxText) return ($("error").textContent = `Text is limited to ${maxText} characters.`);
+  const models = MODELS.filter((m) => selected.has(m.id));
+  if (!models.length) return ($("error").textContent = "Select at least one model.");
+  runJobs(models.map((m) => ({ model: m.id, options: optionsFor(m), text })), newBatch(text));
+});
+$("cancel").addEventListener("click", async () => {
+  cancelRequested = true;
+  $("cancel").disabled = true;
+  try { await fetch("/api/cancel", { method: "POST", body: "{}" }); } catch {}
+});
+$("stop").addEventListener("click", () => { sequence = null; audios().forEach((a) => a.pause()); });
+$("play-all").addEventListener("click", async () => {
+  const batch = batches[0];
+  if (!batch) return;
+  const token = sequence = {};
+  for (const job of batch.jobs) {
+    if (sequence !== token) return;
+    if (!job.audio) continue;
+    job.audio.currentTime = 0;
+    await new Promise((resolve) => {
+      job.audio.addEventListener("ended", resolve, { once: true });
+      job.audio.addEventListener("pause", resolve, { once: true });
+      job.audio.play().catch(resolve);
+    });
+  }
+});
+$("clear").addEventListener("click", () => {
+  if (running) return;
+  batches.length = 0;
+  $("results").replaceChildren(el("div", { class: "empty", text: "Pick models, then Generate." }));
+});
+
+// ---------- boot ----------
+fetch("/api/config").then((r) => r.json()).then((config) => {
+  MODELS = config.models;
+  maxText = config.maxText;
+  const status = $("cli-status");
+  status.textContent = config.status.ready ? `fluidaudiocli: ${config.status.cli}` : `fluidaudiocli not found at ${config.status.cli} — run setup.sh`;
+  status.classList.toggle("bad", !config.status.ready);
+  renderModels(); onText(); syncPlayback();
+}).catch(() => { $("cli-status").textContent = "Server not reachable"; $("cli-status").classList.add("bad"); });
+</script>
+</body>
+</html>
