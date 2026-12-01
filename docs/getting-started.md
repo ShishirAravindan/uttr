@@ -100,20 +100,20 @@ your voice choice stays selected for the next read.
 
 ### Clean Up a Selection
 
-Select text in any app and press `⌥C`. uttr cleans it with Apple's on-device
+Select text in any app and press `⌥C`. uttr cleans it with the selected
 model and pastes the result over the selection: spelling, punctuation and
 capitalization are fixed and fillers like "um" removed, keeping your words and
 meaning. If cleanup fails, returns a blank response, or can't run, the selection is left as it was and a
 notification says why. If you switch to another app before the cleaned text is
 ready, it is not pasted; it is left on the clipboard instead. History keeps the
-cleaned text. Cleanup needs Apple
-Intelligence on macOS 26 or later; Settings → Cleanup edits the prompt.
+cleaned text. Apple cleanup needs Apple Intelligence on macOS 26 or later. You can also select a model served by LM Studio on this Mac; see [Cleanup](cleanup.md). Settings → Cleanup selects the model and edits the prompt.
 
 ### Clean Up Dictation
 
 Settings → Cleanup → **Clean up dictation** (off by default) cleans each
-dictation with the same prompt before pasting it. If cleanup fails or can't run,
-the transcript is pasted as it was.
+dictation with the same prompt before pasting it. If Apple cleanup fails or can't run,
+the transcript is pasted as it was. A local server error saves the original transcript
+in history and reports the error without pasting.
 The history card shows the cleaned text, with the original transcription under
 a disclosure.
 

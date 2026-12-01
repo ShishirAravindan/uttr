@@ -288,7 +288,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                   let icon = menuBarIconManager, let notifications = notificationManager else { return }
             let settings = settingsManager
             let cleanup = TextCleanup(backend: CleanupBackendFactory.make())
-            let instruct = SelectionCleanup(cleanup: cleanup) { settings.cleanupPrompt }
             let voices = readAloudVoices
             let speech = voices.speech
             speech.playbackRate = settings.readAloudSettings.playbackRate
@@ -306,14 +305,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                 },
                 discardAudio: { try? FileManager.default.removeItem(at: $0) },
                 dictationCleanupEnabled: { settings.cleanDictation },
-                cleanDictation: { text in
-                    (try? await cleanup.clean(text, instructions: settings.cleanupPrompt))
-                        ?? .original(text, .failed)
-                },
                 accessibilityGranted: { AXIsProcessTrusted() },
-                instructAvailable: { instruct.isAvailable },
+                instructAvailable: { settings.cleanupModel != nil || cleanup.isAvailable },
                 readSelection: { await reader.readSelection()?.text },
-                cleanSelection: { try await instruct.clean($0) },
                 speak: { speech.speak($0, completion: $1) },
                 stopSpeech: { speech.stop() },
                 frontmostPID: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
@@ -344,7 +338,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                     let selection = settings.readAloudVoice
                     return { loading in await voices.prepare(selection, loading: loading) }
                 },
-                skipSpeech: { speech.skip() }
+                skipSpeech: { speech.skip() },
+                prepareCleanup: { _ in
+                    let backend: CleanupGenerating
+                    if let model = settings.cleanupModel { backend = LocalCleanupBackend(baseURL: settings.cleanupBaseURL, model: model) }
+                    else { backend = CleanupBackendFactory.make() }
+                    let instructions = settings.cleanupPrompt
+                    return { text in try await cleanup.clean(text, instructions: instructions, backend: backend) }
+                }
             )
 
             let feedback = MenuBarFeedback(

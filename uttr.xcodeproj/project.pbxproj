@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		FE1600022E9B000000000001 /* LocalCleanupBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE1600012E9B000000000001 /* LocalCleanupBackend.swift */; };
 		000968742E24DD7C000173E2 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000968732E24DD7C000173E2 /* HotkeyManager.swift */; };
 		0022F3152E53036500C45DA7 /* PermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0022F3142E53036500C45DA7 /* PermissionManager.swift */; };
 		00869A152E56E33600D65D58 /* MenuBarIconManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00869A142E56E33600D65D58 /* MenuBarIconManager.swift */; };
@@ -40,7 +41,6 @@
 		AF1700222E9B000000000001 /* ReadAloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1700212E9B000000000001 /* ReadAloud.swift */; };
 		AF1700322E9B000000000001 /* SpeechChunks.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1700312E9B000000000001 /* SpeechChunks.swift */; };
 		AF1700422E9B000000000001 /* KokoroSpeechSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1700412E9B000000000001 /* KokoroSpeechSource.swift */; };
-		B01800022E9B000000000001 /* SelectionCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B01800012E9B000000000001 /* SelectionCleanup.swift */; };
 		AC190122E9B000000000001 /* ActionPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC190112E9B000000000001 /* ActionPolicy.swift */; };
 		AC190222E9B000000000001 /* ActionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC190212E9B000000000001 /* ActionCoordinator.swift */; };
 		AC190322E9B000000000001 /* MenuBarFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC190312E9B000000000001 /* MenuBarFeedback.swift */; };
@@ -61,6 +61,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		FE1600012E9B000000000001 /* LocalCleanupBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalCleanupBackend.swift; path = Swift/Cleanup/LocalCleanupBackend.swift; sourceTree = "<group>"; };
 		000968732E24DD7C000173E2 /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HotkeyManager.swift; path = Swift/HotkeyManager.swift; sourceTree = "<group>"; };
 		0022F3142E53036500C45DA7 /* PermissionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PermissionManager.swift; path = Swift/PermissionManager.swift; sourceTree = "<group>"; };
 		0022F3162E530BBC00C45DA7 /* uttr-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "uttr-Info.plist"; sourceTree = "<group>"; };
@@ -95,7 +96,6 @@
 		AF1700212E9B000000000001 /* ReadAloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReadAloud.swift; path = Swift/Speech/ReadAloud.swift; sourceTree = "<group>"; };
 		AF1700312E9B000000000001 /* SpeechChunks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpeechChunks.swift; path = Swift/Speech/SpeechChunks.swift; sourceTree = "<group>"; };
 		AF1700412E9B000000000001 /* KokoroSpeechSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KokoroSpeechSource.swift; path = Swift/Speech/KokoroSpeechSource.swift; sourceTree = "<group>"; };
-		B01800012E9B000000000001 /* SelectionCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectionCleanup.swift; path = Swift/Cleanup/SelectionCleanup.swift; sourceTree = "<group>"; };
 		AC190112E9B000000000001 /* ActionPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ActionPolicy.swift; path = Swift/Coordination/ActionPolicy.swift; sourceTree = "<group>"; };
 		AC190212E9B000000000001 /* ActionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ActionCoordinator.swift; path = Swift/Coordination/ActionCoordinator.swift; sourceTree = "<group>"; };
 		AC190312E9B000000000001 /* MenuBarFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MenuBarFeedback.swift; path = Swift/Coordination/MenuBarFeedback.swift; sourceTree = "<group>"; };
@@ -155,10 +155,10 @@
 				00EA516E2E24C49D00BE5FC7 /* uttr.entitlements */,
 				00EA516A2E24C16D00BE5FC7 /* AudioRecorder.swift */,
 				AB1300012E9B000000000001 /* AudioDeviceManager.swift */,
-				B01800012E9B000000000001 /* SelectionCleanup.swift */,
 				AC190312E9B000000000001 /* MenuBarFeedback.swift */,
 				AC190212E9B000000000001 /* ActionCoordinator.swift */,
 				AC190112E9B000000000001 /* ActionPolicy.swift */,
+				FE1600012E9B000000000001 /* LocalCleanupBackend.swift */,
 				AE1600112E9B000000000001 /* AppleCleanupBackend.swift */,
 				AE1600012E9B000000000001 /* TextCleanup.swift */,
 				AF1700412E9B000000000001 /* KokoroSpeechSource.swift */,
@@ -303,10 +303,10 @@
 				00EA51702E24D05200BE5FC7 /* Logger.swift in Sources */,
 				00EA516D2E24C16D00BE5FC7 /* AudioRecorder.swift in Sources */,
 				AB1300022E9B000000000001 /* AudioDeviceManager.swift in Sources */,
-				B01800022E9B000000000001 /* SelectionCleanup.swift in Sources */,
 				AC190322E9B000000000001 /* MenuBarFeedback.swift in Sources */,
 				AC190222E9B000000000001 /* ActionCoordinator.swift in Sources */,
 				AC190122E9B000000000001 /* ActionPolicy.swift in Sources */,
+				FE1600022E9B000000000001 /* LocalCleanupBackend.swift in Sources */,
 				AE1600122E9B000000000001 /* AppleCleanupBackend.swift in Sources */,
 				AE1600022E9B000000000001 /* TextCleanup.swift in Sources */,
 				AF1700422E9B000000000001 /* KokoroSpeechSource.swift in Sources */,

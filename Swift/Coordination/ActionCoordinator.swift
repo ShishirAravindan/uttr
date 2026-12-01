@@ -36,6 +36,8 @@ enum ReadAloudPlayback: Equatable {
     }
 }
 
+enum CleanupAction { case dictation, selection }
+
 enum Delivery: Equatable {
     case pasted, failed, leftOnClipboard
 }
@@ -63,11 +65,9 @@ struct ActionServices {
     var transcribe: @MainActor (URL) async throws -> String
     var discardAudio: @MainActor (URL) -> Void
     var dictationCleanupEnabled: @MainActor () -> Bool
-    var cleanDictation: @MainActor (String) async -> CleanupResult
     var accessibilityGranted: @MainActor () -> Bool
     var instructAvailable: @MainActor () -> Bool
     var readSelection: @MainActor () async -> String?
-    var cleanSelection: @MainActor (String) async throws -> CleanupResult
     var speak: @MainActor (String, @escaping (SpeechCompletion) -> Void) -> Void
     var stopSpeech: @MainActor () -> Void
     var frontmostPID: @MainActor () -> pid_t?
@@ -76,6 +76,7 @@ struct ActionServices {
     var record: @MainActor (HistoryRecord) -> Void
     var prepareVoice: @MainActor () -> VoicePreparation
     var skipSpeech: @MainActor () -> Void = {}
+    var prepareCleanup: @MainActor (CleanupAction) -> (@MainActor (String) async throws -> CleanupResult)
 }
 
 /// Owns what the app is doing: one foreground state, one task per run, and the
@@ -117,6 +118,7 @@ final class ActionCoordinator {
     private var lastPhase: StatusPhase = .ready
     private var cancelled: [Task<Void, Never>] = []
     private var isShutDown = false
+    private var captureCleanup: (@MainActor (String) async throws -> CleanupResult)?
 
     init(services: ActionServices, feedback: ActionFeedback, logger: Logger = Logger(componentName: "ActionCoordinator")) {
         self.services = services
@@ -167,6 +169,7 @@ final class ActionCoordinator {
     func captureInterrupted() {
         guard state == .capturing else { return }
         state = .idle
+        captureCleanup = nil
         logger.log("Recording interrupted — device stopped unexpectedly", level: .error)
         conclude(nil, .failure("Microphone disconnected"))
     }
@@ -189,6 +192,7 @@ final class ActionCoordinator {
     func shutDown() {
         guard !isShutDown else { return }
         isShutDown = true
+        captureCleanup = nil
         if state == .capturing { _ = services.stopCapture() }
         for run in runs.values {
             if let text = run.transcript {
@@ -339,11 +343,13 @@ final class ActionCoordinator {
 
     private func startCapture() {
         do {
+            captureCleanup = services.prepareCleanup(.dictation)
             try services.startCapture()
             state = .capturing
             feedback.recordingStarted()
             logger.log("Recording started")
         } catch {
+            captureCleanup = nil
             logger.logError(error, context: "Failed to start recording")
             conclude(nil, .failure("Failed to start recording"))
         }
@@ -351,6 +357,7 @@ final class ActionCoordinator {
 
     private func stopCapture() {
         guard let url = services.stopCapture() else {
+            captureCleanup = nil
             state = .idle
             logger.log("Failed to get audio file", level: .error)
             conclude(nil, .failure("Failed to save audio file"))
@@ -358,11 +365,13 @@ final class ActionCoordinator {
         }
         feedback.recordingStopped()
         let target = services.frontmostPID()
-        let run = newRun { coordinator, run in await coordinator.transcribe(run, url, target) }
+        guard let cleanup = captureCleanup else { return }
+        captureCleanup = nil
+        let run = newRun { coordinator, run in await coordinator.transcribe(run, url, target, cleanup) }
         state = .transcribing(run: run, target: target)
     }
 
-    private func transcribe(_ run: Int, _ url: URL, _ target: pid_t?) async {
+    private func transcribe(_ run: Int, _ url: URL, _ target: pid_t?, _ cleanup: @MainActor (String) async throws -> CleanupResult) async {
         let text: String
         do {
             text = try await services.transcribe(url)
@@ -386,7 +395,17 @@ final class ActionCoordinator {
         setStage(run, .cleaning(run: run, target: target))
         sync()
         // Anything but a clean result delivers the transcript as it was.
-        let result = await services.cleanDictation(text)
+        let result: CleanupResult
+        do {
+            result = try await cleanup(text)
+        }
+        catch {
+            guard isActive(run) else { return }
+            services.record(.dictation(text: text, audioFileName: audio, original: nil))
+            logger.logError(error, context: "Dictation cleanup failed")
+            conclude(run, .failure("Cleanup failed: \(error.localizedDescription)"))
+            return
+        }
         guard isActive(run) else { return }
         logger.log("Dictation cleanup: \(result.outcome.rawValue)", level: .info)
         finishDictation(run, result, audio: audio, original: result.original, target: target)
@@ -415,11 +434,12 @@ final class ActionCoordinator {
 
     private func startInstruct() {
         let target = services.frontmostPID()
-        let run = newRun { coordinator, run in await coordinator.runInstruct(run, target) }
+        let cleanup = services.prepareCleanup(.selection)
+        let run = newRun { coordinator, run in await coordinator.runInstruct(run, target, cleanup) }
         state = .instructing(run: run, stage: .reading, target: target)
     }
 
-    private func runInstruct(_ run: Int, _ target: pid_t?) async {
+    private func runInstruct(_ run: Int, _ target: pid_t?, _ cleanup: @MainActor (String) async throws -> CleanupResult) async {
         await drainCancelled()
         guard isActive(run) else { return }
         let selection = await services.readSelection()
@@ -429,10 +449,11 @@ final class ActionCoordinator {
         sync()
         let result: CleanupResult
         do {
-            result = try await services.cleanSelection(selection)
+            result = try await cleanup(selection)
         } catch {
             guard isActive(run) else { return }
-            return conclude(run, .failure("Cleanup failed"))
+            let message = (error as? LocalCleanupError).map { "Cleanup failed: \($0.localizedDescription)" } ?? "Cleanup failed"
+            return conclude(run, .failure(message))
         }
         guard isActive(run) else { return }
         logger.log("Selection cleanup: \(result.outcome.rawValue)", level: .info)

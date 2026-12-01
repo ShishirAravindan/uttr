@@ -18,7 +18,7 @@ Silicon. Model preparation can download files; transcription itself runs locally
    and hands back a temporary WAV at the input's native format.
 3. A coordinator-owned task calls `FluidAudioProvider.transcribe(audioFileURL:)`.
 4. If Clean up dictation is on, the coordinator runs `TextCleanup` with the
-   shared prompt, returning either cleaned text or the transcript ([Cleanup](cleanup.md)).
+   shared prompt, returning cleaned text or the transcript for Apple fallback; local server failures save the transcript without pasting ([Cleanup](cleanup.md)).
 5. The coordinator queues a history update and delivers the text. Delivery checks
    that the app in front is still the one the action started in; if not, nothing is
    pasted, the text is left on the clipboard, and the menu-bar icon flashes a clipboard symbol instead of the checkmark. Otherwise `PasteManager` uses the
@@ -79,8 +79,7 @@ task owned by `AppDelegate`.
 | `MenuBarIconManager.swift`, `NotificationManager.swift` | Status feedback |
 | `Transcription/TranscriptionProvider.swift` | Provider protocol and factory |
 | `Transcription/FluidAudioProvider.swift` | Parakeet v2/v3 preparation, inference, teardown |
-| `Cleanup/TextCleanup.swift`, `Cleanup/AppleCleanupBackend.swift` | On-device text cleanup. See [Cleanup](cleanup.md). |
-| `Cleanup/SelectionCleanup.swift` | The cleanup step of ⌥C; the coordinator reads the selection and delivers the result |
+| `Cleanup/TextCleanup.swift`, `Cleanup/AppleCleanupBackend.swift`, `Cleanup/LocalCleanupBackend.swift` | Apple and loopback server text cleanup. See [Cleanup](cleanup.md). |
 | `Selection/SelectionReader.swift` | Reads the frontmost selection with a Cmd+C round trip, waiting up to about 0.75 s for slow apps and restoring the clipboard unless it changed; used by the coordinator for ⌥R and ⌥C |
 | `Speech/SpeechEngine.swift`, `Speech/ReadAloud.swift` | Read-aloud: the `SpeechEngine` protocol with the system voice, and the voice owner that switches voices between reads |
 | `Speech/BufferedSpeechEngine.swift`, `Speech/SpeechPipeline.swift` | Shared PCM playback for Kokoro and MLX, including buffering, speed, skip, and completion |

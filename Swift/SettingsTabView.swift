@@ -8,6 +8,11 @@ struct SettingsTabView: View {
     @State private var capturingAction: HotkeyAction?
     @State private var shortcutConflict: (action: HotkeyAction, message: String)?
     @State private var promptDraft = ""
+    @State private var cleanupModels: [String] = []
+    @State private var cleanupDiscoveryMessage: String?
+    @State private var cleanupLoading = false
+    @State private var cleanupRefreshID = 0
+    @State private var cleanupDiscoveryTask: Task<Void, Never>?
     @State private var removingModel: ExpressiveSpeechModel?
     @State private var showRemoveModel = false
     @StateObject private var audioDevices = AudioDeviceManager()
@@ -38,8 +43,14 @@ struct SettingsTabView: View {
             permissions.refresh()
             voices.refresh()
             promptDraft = settings.cleanupPrompt
+            refreshCleanupModels()
         }
-        .onDisappear { hotkeyRecorder.stopRecording() }
+        .onDisappear {
+            hotkeyRecorder.stopRecording()
+            cleanupRefreshID += 1
+            cleanupDiscoveryTask?.cancel()
+            cleanupDiscoveryTask = nil
+        }
         .alert("Remove voice model?", isPresented: $showRemoveModel, presenting: removingModel) { model in
             Button("Cancel", role: .cancel) {}
             Button("Remove", role: .destructive) {
@@ -298,6 +309,33 @@ struct SettingsTabView: View {
         }
     }
 
+    private func refreshCleanupModels() {
+        cleanupDiscoveryTask?.cancel()
+        cleanupRefreshID += 1
+        if settings.cleanupBaseURL == nil && settings.cleanupModel == nil {
+            cleanupModels = []
+            cleanupDiscoveryMessage = nil
+            cleanupLoading = false
+            return
+        }
+        let requestID = cleanupRefreshID
+        cleanupLoading = true
+        cleanupDiscoveryMessage = nil
+        cleanupDiscoveryTask = Task {
+            do {
+                let models = try await LocalCleanupClient(baseURL: settings.cleanupBaseURL).models()
+                guard requestID == cleanupRefreshID else { return }
+                cleanupModels = models
+                cleanupDiscoveryMessage = models.isEmpty ? "No chat models available. Load a model and refresh." : nil
+            } catch {
+                guard requestID == cleanupRefreshID else { return }
+                cleanupModels = []
+                cleanupDiscoveryMessage = (error as? LocalCleanupError)?.message ?? "Could not load models from the cleanup server."
+            }
+            cleanupLoading = false
+        }
+    }
+
     private var cleanupSection: some View {
         SectionBlock(label: "Cleanup") {
             SettingsCard(scheme: scheme) {
@@ -309,7 +347,7 @@ struct SettingsTabView: View {
                         Text("Clean up dictation")
                             .font(.system(size: 13))
                             .foregroundColor(.textPrimary(for: scheme))
-                        Text("After \(settings.getHotkeyDisplayString()) transcribes, clean the text with the prompt below before pasting. If cleanup fails or can't run, the transcript is pasted as it was. History keeps the original transcription.")
+                        Text("After \(settings.getHotkeyDisplayString()) transcribes, clean the text with the prompt below before pasting. Apple cleanup falls back to the original transcript. Local cleanup errors leave the transcript in history without pasting.")
                             .font(.system(size: 11))
                             .foregroundColor(.textTertiary(for: scheme))
                             .fixedSize(horizontal: false, vertical: true)
@@ -317,6 +355,28 @@ struct SettingsTabView: View {
                 }
                 .toggleStyle(.checkbox)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
+                .padding(.horizontal, 16)
+                RowDivider(scheme: scheme)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Model")
+                        Picker("Model", selection: Binding(get: { settings.cleanupModel ?? "" }, set: { settings.updateCleanupModel($0.isEmpty ? nil : $0) })) {
+                            Text("Apple Intelligence").tag("")
+                            if let selected = settings.cleanupModel, !cleanupModels.contains(selected) {
+                                Text("\(selected) (unavailable)").tag(selected)
+                            }
+                            ForEach(cleanupModels, id: \.self) { model in Text(model).tag(model) }
+                        }
+                        .labelsHidden()
+                        if settings.cleanupBaseURL != nil || settings.cleanupModel != nil {
+                            Button("Refresh") { refreshCleanupModels() }.disabled(cleanupLoading)
+                        }
+                    }
+                    if cleanupLoading { Text("Loading models…").font(.system(size: 11)) }
+                    else if let message = cleanupDiscoveryMessage { Text(message).font(.system(size: 11)).foregroundColor(.textSecondary(for: scheme)) }
+                }
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
                 RowDivider(scheme: scheme)
@@ -344,7 +404,7 @@ struct SettingsTabView: View {
                         )
                         .accessibilityLabel("Cleanup prompt")
                     HStack(spacing: 8) {
-                        if !CleanupBackendFactory.isModelAvailable {
+                        if settings.cleanupModel == nil && !CleanupBackendFactory.isModelAvailable {
                             Text("Cleanup needs Apple Intelligence on macOS 26 or later.")
                                 .font(.system(size: 11))
                                 .foregroundColor(.textSecondary(for: scheme))

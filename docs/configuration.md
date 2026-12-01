@@ -123,7 +123,7 @@ cleanup:
   clean_dictation: false                          # clean dictation before pasting
 ```
 
-Settings → Cleanup edits the prompt; Restore default removes the key. Both selection and dictation use the same prompt and framing; see [Cleanup](cleanup.md).
+Set `cleanup.base_url` to a same-Mac server API prefix (such as `http://127.0.0.1:1234/v1`) and relaunch to discover local models. Settings → Cleanup saves the chosen local model as `cleanup.model`, or clears it when Apple Intelligence is chosen. Unrelated saves preserve both values. Settings → Cleanup edits the prompt; Restore default removes the key. Both selection and dictation use the same prompt and framing; see [Cleanup](cleanup.md).
 
 ## Full Example
 

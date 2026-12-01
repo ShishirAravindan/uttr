@@ -45,20 +45,27 @@ struct CleanupSettings: Codable {
     var prompt: String?
     /// Clean each dictation before pasting it. Off by default.
     var cleanDictation = false
+    var baseURL: String?
+    var model: String?
 
     enum CodingKeys: String, CodingKey {
-        case prompt
+        case prompt, model
+        case baseURL = "base_url"
         case cleanDictation = "clean_dictation"
     }
 
-    init(prompt: String? = nil, cleanDictation: Bool = false) {
+    init(prompt: String? = nil, cleanDictation: Bool = false, baseURL: String? = nil, model: String? = nil) {
         self.prompt = prompt
         self.cleanDictation = cleanDictation
+        self.baseURL = baseURL
+        self.model = model
     }
 
     /// Missing keys keep their defaults, so a partial block doesn't reset every setting.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        baseURL = (try? container.decodeIfPresent(String.self, forKey: .baseURL)) ?? nil
+        model = (try? container.decodeIfPresent(String.self, forKey: .model)) ?? nil
         prompt = try container.decodeIfPresent(String.self, forKey: .prompt)
         cleanDictation = try container.decodeIfPresent(Bool.self, forKey: .cleanDictation) ?? false
     }
@@ -146,6 +153,8 @@ class SettingsManager: ObservableObject {
     /// An edited cleanup prompt; `nil` means the built-in one.
     @Published var customCleanupPrompt: String?
     @Published var cleanDictation = false
+    @Published private(set) var cleanupBaseURL: String?
+    @Published private(set) var cleanupModel: String?
 
     // MARK: - Properties
 
@@ -198,7 +207,7 @@ class SettingsManager: ObservableObject {
                 readAloudVoice: readAloudVoice.id,
                 readAloudHotkey: readAloudHotkey,
                 cleanupHotkey: cleanupHotkey,
-                cleanup: CleanupSettings(prompt: customCleanupPrompt, cleanDictation: cleanDictation),
+                cleanup: CleanupSettings(prompt: customCleanupPrompt, cleanDictation: cleanDictation, baseURL: cleanupBaseURL, model: cleanupModel),
                 readAloud: readAloudSettings
             )
 
@@ -271,6 +280,11 @@ class SettingsManager: ObservableObject {
 
     var cleanupPrompt: String { customCleanupPrompt ?? CleanupPrompt.standard }
 
+    func updateCleanupModel(_ model: String?) {
+        cleanupModel = model
+        saveSettings()
+    }
+
     func updateCleanDictation(_ enabled: Bool) {
         cleanDictation = enabled
         logger.log("Dictation cleanup \(enabled ? "enabled" : "disabled")", level: .info)
@@ -341,6 +355,8 @@ class SettingsManager: ObservableObject {
         readAloudHotkey = config.readAloudHotkey ?? .defaultReadAloud
         readAloudSettings = config.readAloud ?? ReadAloudSettings()
         cleanupHotkey = config.cleanupHotkey ?? .defaultCleanSelection
+        cleanupBaseURL = config.cleanup?.baseURL
+        cleanupModel = config.cleanup?.model
         customCleanupPrompt = config.cleanup?.prompt
         cleanDictation = config.cleanup?.cleanDictation ?? false
         if transcriptionProviderID == "python.whisper" {
@@ -361,6 +377,8 @@ class SettingsManager: ObservableObject {
         readAloudSettings = ReadAloudSettings()
         cleanupHotkey = .defaultCleanSelection
         customCleanupPrompt = nil
+        cleanupBaseURL = nil
+        cleanupModel = nil
         cleanDictation = false
         logger.log("Default settings applied", level: .info)
     }
