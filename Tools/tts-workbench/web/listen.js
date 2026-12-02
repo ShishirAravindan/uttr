@@ -1,6 +1,7 @@
 // Listen: try any text on any voice and compare by ear.
 
 import { openBlind } from "./blind.js";
+import { openLeaderboard } from "./leaderboard.js";
 import { $, el, fmt, fmtBytes, icon, iconButton, post, store, work } from "./common.js";
 
 const PRESETS = {
@@ -357,7 +358,7 @@ function startBlind(batch) {
       return { audio: job.result.audio, run: job.result.run, model: job.model, modelName: model.name, label: job.label,
         describe: describe(model, job.options), options: job.options, identity: identity(job.model, job.options) };
     }),
-    onSaved: () => document.dispatchEvent(new CustomEvent("listening-saved")),
+    openLeaderboard,
   });
 }
 function isBusy(job) { return job.state === "queued" || job.state === "running"; }
@@ -438,6 +439,7 @@ function setUpActions() {
     $("cancel").disabled = true;
     post("/api/cancel").catch(() => {});
   });
+  $("leaderboard").addEventListener("click", openLeaderboard);
   $("stop").addEventListener("click", () => { sequence = null; audios().forEach((a) => a.pause()); });
   $("play-all").addEventListener("click", async () => {
     const batch = batches[0];

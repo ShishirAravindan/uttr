@@ -55,6 +55,11 @@ server uses only the Python standard library and listens on 127.0.0.1 only.
   left / right clip, `Space` plays both, `←` / `→` pick a winner, `↓` calls it
   too close, `U` undoes, `Esc` leaves. The reveal shows the ranking with real
   names, and the session is saved in `listening/` (ignored).
+- **Leaderboard:** the trophy icon replays every saved head-to-head into Elo
+  ratings (start 1500, K 32, ties count half) with wins, losses, ties and win
+  rate. A voice is a model plus its sound-changing settings, so the same voice
+  accumulates across texts and sessions; ratings with fewer than five matches
+  are marked provisional. Sessions can be deleted one by one or all at once.
 - **Timing:** each card shows one number, how long the whole run took. It
   includes starting the process and loading the model, so it is a feel for
   speed, not a measurement.

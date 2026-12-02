@@ -76,7 +76,7 @@ function worstCaseMatches(count) {
 }
 
 // ---------- dialog ----------
-export function openBlind({ contenders, text, applyPlayback, onSaved }) {
+export function openBlind({ contenders, text, applyPlayback, openLeaderboard }) {
   const names = stageNames(contenders.length);
   const hues = names.map((_, i) => Math.round((360 / contenders.length) * i + Math.random() * 20));
   const players = contenders.map((c) => { const a = new Audio(c.audio); a.preload = "auto"; return a; });
@@ -144,7 +144,7 @@ export function openBlind({ contenders, text, applyPlayback, onSaved }) {
     const session = {
       text,
       contenders: contenders.map((c, i) => ({ alias: names[i], identity: c.identity, model: c.model, modelName: c.modelName,
-        label: c.label, options: c.options, run: c.run })),
+        label: c.label, describe: c.describe, options: c.options, run: c.run })),
       matches: matches.map((m) => ({ left: m.left, right: m.right, winner: m.winner })),
       ranking: state.ranking,
     };
@@ -153,7 +153,6 @@ export function openBlind({ contenders, text, applyPlayback, onSaved }) {
       saved = !!result.id;
     } catch { saved = false; }
     render();
-    if (saved) onSaved?.();
   }
 
   function contenderCard(index, side, key, pickKey) {
@@ -204,6 +203,7 @@ export function openBlind({ contenders, text, applyPlayback, onSaved }) {
           el("div", { class: "identity", text: [contenders[i].modelName, contenders[i].label || contenders[i].describe].filter(Boolean).join(" · ") }))))),
       el("div", { class: "blind-actions" },
         el("span", { class: "muted", text: saved ? "Saved to the leaderboard." : "Saving…" }),
+        saved ? el("button", { onclick: () => { dialog.close(); openLeaderboard(); } }, icon("trophy"), "Leaderboard") : null,
         el("button", { class: "primary", onclick: () => dialog.close() }, "Done")));
   }
 

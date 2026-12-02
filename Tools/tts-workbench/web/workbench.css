@@ -178,3 +178,14 @@ ol.reveal li:first-child { border-color: var(--accent); }
 .place { width: 34px; text-align: center; font-weight: 700; color: var(--muted); }
 .identity { font-size: 12px; color: var(--muted); }
 dialog.blind:focus, dialog.blind:focus-visible { outline: none; }
+/* ---------- leaderboard ---------- */
+dialog.leaderboard { width: min(820px, calc(100vw - 32px)); }
+.blind-head h2 svg { width: 18px; height: 18px; vertical-align: -3px; }
+table.board td { vertical-align: middle; }
+.provisional { margin-left: 4px; color: var(--warn); font-weight: 700; cursor: help; }
+.provisional[data-tip]:hover::after, table.board th [data-tip]:hover::after { left: auto; right: 0; transform: none; bottom: auto; top: calc(100% + 6px); }
+details.sessions { margin-top: 14px; font-size: 13px; }
+details.sessions summary { color: var(--text); font-weight: 600; }
+.report [aria-label^="Delete this session"] { flex: none; }
+details.sessions summary::before { content: "▸"; color: var(--muted); width: 12px; }
+details.sessions[open] summary::before { content: "▾"; }
