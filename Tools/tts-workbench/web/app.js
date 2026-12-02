@@ -2,9 +2,10 @@
 
 import { $, el, hydrateIcons, store } from "./common.js";
 import { initBenchmark } from "./bench.js";
+import { initLatency } from "./latency.js";
 import { initListen } from "./listen.js";
 
-const TABS = ["listen", "benchmark"];
+const TABS = ["listen", "benchmark", "latency"];
 
 function showTab(name, { focus = false } = {}) {
   if (!TABS.includes(name)) name = "listen";
@@ -44,4 +45,5 @@ fetch("/api/config").then((r) => r.json()).then((config) => {
       (engine.ready ? "● " : "○ ") + name)));
   initListen(config);
   initBenchmark(config);
+  initLatency(config);
 }).catch(() => { $("cli-status").textContent = "Server not reachable"; $("cli-status").classList.add("bad"); });

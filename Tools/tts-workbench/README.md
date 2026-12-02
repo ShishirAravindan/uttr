@@ -1,13 +1,17 @@
 # TTS workbench (proof of concept)
 
 A local page for deciding whether uttr's read-aloud should adopt one of
-FluidAudio's TTS models, heard next to uttr's own expressive voices. It is not part of the app build. It has two views,
-because they answer different questions:
+FluidAudio's TTS models, heard next to uttr's own expressive voices, and for
+tuning how read-aloud splits text. It is not part of the app build. Its views
+answer different questions:
 
 - **Listen:** which voice sounds right? Try any text on any voice, sweep
   voices, and compare by ear.
 - **Benchmark:** is a model fast and light enough? Fixed texts, default
   settings and repeated samples, summarized as medians.
+- **Latency:** how should uttr split text so the first sound comes quickly
+  and playback never waits? Real warm per-chunk timings, replayed through
+  uttr's read-aloud pipeline.
 
 The Benchmark view measures models, not uttr. Selection reading, chunking in
 the app, Stop and restart, and idle unloading are measured inside uttr (see
@@ -112,6 +116,34 @@ How the numbers are produced:
 
 Listen and Benchmark never run at the same time: the server runs one
 synthesis at a time, and overlapping work would distort timings.
+
+## Latency
+
+Needs the warm helper. Pick a text (a suite text or your own), chunking
+strategies, models, playback speeds and repeats. For each model the helper
+loads once, warms up on a discarded run, then synthesizes the text with every
+strategy, chunk by chunk, keeping the stitched audio of the last repeat.
+
+Strategies split text with a copy of uttr's own rule (`SpeechChunks.split`:
+NLTokenizer sentences, words past a cap) plus two knobs: a different cap, and
+shorter leading chunks cut at a clause (`, ; : – —`) where one fits within the
+limit, else at a word. Presets: uttr today, short first chunks of 40, 60 and 80
+characters, a 60 → 120 ramp, a 150 cap, and the whole text.
+
+Each run's chunk timings are replayed through uttr's `SpeechPipeline`: one
+chunk synthesizing at a time, chunk k starting only once playback reaches
+chunk k − 2, and a chunk playing once it's synthesized and the previous one
+has finished. That gives first audio (the first chunk's synthesis), stalls,
+the longest stall and total stall time at each speed; the table shows medians
+across repeats, with the fastest first audio highlighted. Each strategy's
+stitched audio plays from its row, so seams can be heard, and "Timeline and
+chunks" draws a typical run's synthesis and playback lanes with stalls in red,
+plus every chunk's text and timings.
+
+What the replay leaves out: reading the selection, which uttr does first;
+synthesis competing with playback for the CPU; and the FluidAudio version,
+which is the workbench's (0.18.5), not uttr's (0.14.3). Chatterbox Turbo and
+the other MLX voices aren't covered.
 
 ## Model storage
 

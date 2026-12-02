@@ -12,6 +12,7 @@
   <nav class="tabs" role="tablist" aria-label="Workbench views">
     <button role="tab" id="tab-listen" aria-controls="listen" aria-selected="true" data-icon="listen">Listen</button>
     <button role="tab" id="tab-benchmark" aria-controls="benchmark" aria-selected="false" data-icon="gauge">Benchmark</button>
+    <button role="tab" id="tab-latency" aria-controls="latency" aria-selected="false" data-icon="wall">Latency</button>
   </nav>
   <span class="status end" id="cli-status">Connecting…</span>
 </header>
@@ -137,6 +138,51 @@
     </section>
     <div class="context" id="bench-context"></div>
     <div id="bench-results"><div class="empty">Choose texts and models, then Run.</div></div>
+  </div>
+</main>
+
+<main id="latency" role="tabpanel" aria-labelledby="tab-latency" hidden>
+  <div>
+    <section class="panel">
+      <h2>Text</h2>
+      <div id="latency-texts"></div>
+    </section>
+    <section class="panel">
+      <h2>Strategies</h2>
+      <p class="muted" style="margin-top:0">How the text is split into chunks before synthesis, using uttr's sentence splitter.</p>
+      <div id="latency-strategies"></div>
+    </section>
+    <section class="panel">
+      <h2>Models</h2>
+      <div id="latency-models"></div>
+    </section>
+    <section class="panel">
+      <h2>Procedure</h2>
+      <div class="row">
+        <label>Repeats <input type="number" id="latency-repeats" min="1" max="10" value="3"></label>
+      </div>
+      <div class="row"><span class="muted">Playback speeds</span> <span id="latency-rates" class="inline-choices"></span></div>
+      <p class="muted">The helper loads each model once and warms it up, then runs every strategy. Per-chunk timings are replayed through uttr's pipeline: one chunk synthesizing at a time, at most two ahead of playback.</p>
+    </section>
+  </div>
+  <div>
+    <section class="panel">
+      <div class="row spread" style="margin-top:0">
+        <div class="row" style="margin-top:0">
+          <button class="primary icon-btn" id="latency-run" data-icon="wall" data-tip="Run every strategy on every model">Run</button>
+          <button class="icon-btn" id="latency-cancel" data-icon="cancel" data-tip="Cancel" aria-label="Cancel" disabled></button>
+          <span class="muted" id="latency-progress" aria-live="polite"></span>
+        </div>
+        <div class="row end" style="margin-top:0">
+          <button class="icon-btn" id="latency-legend-toggle" data-icon="info" data-tip="What the columns mean" aria-label="What the columns mean" aria-expanded="false" aria-controls="latency-legend"></button>
+        </div>
+      </div>
+      <p class="muted">Tune how uttr's read-aloud splits text: the first sound should come quickly, playback should never wait, and the seams should sound natural. Listen to each strategy's stitched audio too.</p>
+      <div class="legend" id="latency-legend" hidden></div>
+      <div class="error" id="latency-helper"></div>
+      <div class="error" id="latency-error"></div>
+    </section>
+    <div id="latency-results"><div class="empty">Choose a text, models and strategies, then Run.</div></div>
   </div>
 </main>
 

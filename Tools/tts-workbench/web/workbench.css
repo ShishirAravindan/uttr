@@ -193,3 +193,31 @@ fieldset.runner { border: none; padding: 0; margin: 0 0 6px; display: grid; gap:
 fieldset.runner legend { padding: 0; margin-bottom: 4px; }
 .bench-model.unavailable { color: var(--muted); }
 .bench-model .muted { margin-left: 6px; }
+/* ---------- latency ---------- */
+#latency { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
+@media (max-width: 900px) { #latency { grid-template-columns: minmax(0, 1fr); } }
+.choice { display: flex; align-items: flex-start; gap: 6px; padding: 3px 0; }
+.choice input { margin-top: 3px; }
+.choice .detail { display: block; }
+.inline-choices { display: inline-flex; gap: 12px; }
+.inline-choices .choice { padding: 0; }
+#latency-custom { min-height: 0; margin-top: 6px; }
+.latency-group { margin-bottom: 18px; }
+.latency-group .batch-head { justify-content: flex-start; }
+table.latency td.best { color: var(--ok); font-weight: 600; }
+table.latency td.warn { color: var(--warn); font-weight: 600; }
+table.latency th span[data-tip] { cursor: help; }
+table.latency th [data-tip]:hover::after { bottom: auto; top: calc(100% + 6px); left: auto; right: 0; transform: none; }
+tr.timeline-row td { padding-top: 0; }
+tr.timeline-row summary { color: var(--muted); }
+svg.timeline { width: 100%; max-width: 680px; display: block; margin: 8px 0; }
+svg.timeline .lane-label, svg.timeline .axis { font-size: 10px; fill: var(--muted); }
+svg.timeline .synth-bar { fill: var(--accent); opacity: .55; }
+svg.timeline .play-bar { fill: var(--ok); opacity: .7; }
+svg.timeline .stall-bar { fill: var(--bad); opacity: .8; }
+svg.timeline .ttfa-line { stroke: var(--text); stroke-dasharray: 3 3; }
+ol.chunk-list { margin: 4px 0 8px; padding-left: 20px; font-size: 12px; white-space: normal; }
+ol.chunk-list li { margin: 2px 0; }
+table.latency th.group { text-align: center; color: var(--muted); font-weight: 500; font-size: 12px; border-bottom: none; padding-bottom: 0; }
+table.latency td:first-child { white-space: normal; min-width: 170px; max-width: 280px; }
+tr.timeline-row td:first-child { max-width: none; }
