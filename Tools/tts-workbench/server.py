@@ -27,7 +27,7 @@ from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from catalog import MODELS, MODELS_BY_ID, BadRequest, build_args
+from catalog import BENCHMARK_SUITE, MODELS, MODELS_BY_ID, BadRequest, build_args
 from runner import FluidAudioRunner, quote, wait_with_usage
 
 HERE = Path(__file__).resolve().parent
@@ -93,18 +93,22 @@ class Workbench:
         (out_dir / "output.log").write_text(output)
         timings, metrics = runner.parse(out_dir, output, wav)
         ok = process.returncode == 0 and wav.is_file() and wav.stat().st_size > 44
+        keep = request.get("keepAudio", True) is not False
+        if not keep:
+            # Benchmark samples only need their numbers.
+            shutil.rmtree(str(out_dir), ignore_errors=True)
         return {
             "ok": ok,
             "model": model["id"],
             "run": run_id,
-            "audio": "/runs/%s/%s" % (run_id, wav.name) if ok else None,
+            "audio": "/runs/%s/%s" % (run_id, wav.name) if ok and keep else None,
             "wall": round(wall, 3),
             "peakMemory": peak_bytes,
             "timings": timings,
             "metrics": metrics,
             "exitCode": process.returncode,
             "log": output[-6000:],
-            "command": " ".join(quote(part) for part in command[1:]),
+            "command": " ".join(quote(part) for part in [Path(command[0]).name] + command[1:]),
         }
 
     def delete(self, run_ids):
@@ -148,7 +152,8 @@ def make_handler(workbench):
         def do_GET(self):
             path = self.path.split("?", 1)[0]
             if path == "/api/config":
-                return self._json({"models": MODELS, "status": workbench.status(), "maxText": MAX_TEXT})
+                return self._json({"models": MODELS, "status": workbench.status(), "maxText": MAX_TEXT,
+                                   "benchmarkSuite": BENCHMARK_SUITE})
             page = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
             if STATIC_NAME.match(page) and (WEB / page).is_file():
                 self.path = "/web/" + page

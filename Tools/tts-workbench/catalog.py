@@ -146,3 +146,45 @@ def build_args(model, raw_options):
                 raise BadRequest("%s may only use letters, digits, '.', '_' and '-'" % option["label"])
         args += [option["flag"], str(value)]
     return args
+
+
+# Models whose engine is measured honestly by the benchmark runner.
+for _model in MODELS:
+    _model["benchmark"] = _model["engine"] == "fluidaudio"
+
+# Fixed texts for the Benchmark tab. Change the id whenever a text changes, so
+# saved reports never compare different inputs under the same name.
+BENCHMARK_SUITE = {
+    "id": "read-aloud-v1",
+    "texts": [
+        {
+            "id": "short", "label": "Short sentence",
+            "text": "Honestly, I didn't expect the build to pass on the first try. "
+                    "Let's ship it before anything else breaks.",
+        },
+        {
+            "id": "paragraph", "label": "Paragraph",
+            "text": "Select text in any app and press Option R to hear it. The first sentence should start "
+                    "quickly, and the rest should follow without gaps. Long passages are split into chunks, "
+                    "so synthesis stays a step ahead of playback. If you press Option R again, reading stops "
+                    "right away, and starting a dictation always takes priority over speech.",
+        },
+        {
+            "id": "long", "label": "Long passage",
+            "text": "The lighthouse on the north point was built in 1871, after two winters in which the "
+                    "harbour lost more boats than it launched. For most of a century a keeper climbed its "
+                    "ninety-four steps every evening, trimmed the wick, and wound the clockwork that turned "
+                    "the lens. The log books survive, and they are less romantic than you might hope. They "
+                    "record the weather, the oil used, the ships that passed, and, now and then, a complaint "
+                    "about the gulls.\n\n"
+                    "Automation arrived in 1968. The keeper's cottage became a small museum, and the light "
+                    "itself was replaced by a lamp that could run for months without anyone touching it. "
+                    "Visitors still ask whether the place feels lonely. The guides usually answer with a line "
+                    "from the last keeper's final entry: \"Light lit at dusk. Wind easing. Nothing further "
+                    "to report.\"\n\n"
+                    "What strikes most people is how ordinary the work was. It was careful, repetitive, and "
+                    "mostly invisible, which is exactly what made it matter. A light that works is one nobody "
+                    "notices, right up until the night they need it.",
+        },
+    ],
+}

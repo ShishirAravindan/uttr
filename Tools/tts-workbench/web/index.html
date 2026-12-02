@@ -9,9 +9,14 @@
 <body>
 <header>
   <h1>TTS Workbench</h1>
+  <nav class="tabs" role="tablist" aria-label="Workbench views">
+    <button role="tab" id="tab-listen" aria-controls="listen" aria-selected="true" data-icon="listen">Listen</button>
+    <button role="tab" id="tab-benchmark" aria-controls="benchmark" aria-selected="false" data-icon="gauge">Benchmark</button>
+  </nav>
   <span class="status" id="cli-status">Connecting…</span>
 </header>
-<main>
+
+<main id="listen" role="tabpanel" aria-labelledby="tab-listen">
   <div>
     <section class="panel">
       <h2>Text</h2>
@@ -23,9 +28,9 @@
     </section>
 
     <section class="panel">
-      <h2>Global</h2>
+      <h2>Playback</h2>
       <div class="row">
-        <label>Playback speed <input type="range" id="rate" min="0.5" max="2" step="0.05" value="1"></label>
+        <label>Speed <input type="range" id="rate" min="0.5" max="2" step="0.05" value="1"></label>
         <span id="rate-value" class="muted">1.00×</span>
         <button class="link icon-btn" id="rate-reset" data-icon="reset" data-tip="Reset to 1×" aria-label="Reset playback speed"></button>
       </div>
@@ -36,10 +41,6 @@
         <label>Volume <input type="range" id="volume" min="0" max="1" step="0.05" value="1"></label>
       </div>
       <div class="row">
-        <label>Seed for all <input type="number" id="global-seed" min="0" placeholder="per model"></label>
-        <span class="muted">Applies only to models that take a seed.</span>
-      </div>
-      <div class="row">
         <label><input type="checkbox" id="autoplay"> Play each result when it finishes</label>
       </div>
     </section>
@@ -48,6 +49,10 @@
       <div class="row spread" style="margin-top:0">
         <h2 style="margin:0">Models</h2>
         <span><button class="link icon-btn" id="voices-all" data-icon="voices" data-tip="Every voice for the selected models" aria-label="Every voice for the selected models"></button><button class="link icon-btn" id="voices-default" data-icon="voice" data-tip="Default voice for the selected models" aria-label="Default voice for the selected models"></button></span>
+      </div>
+      <div class="row">
+        <label>Seed for all <input type="number" id="global-seed" min="0" placeholder="per model"></label>
+        <span class="muted">Applies only to models that take a seed.</span>
       </div>
       <div id="models"></div>
     </section>
@@ -60,24 +65,62 @@
           <button class="primary icon-btn" id="generate" data-icon="generate" data-tip="Run the selected models on the text">Generate</button>
           <button class="icon-btn" id="cancel" data-icon="cancel" data-tip="Cancel the remaining models" aria-label="Cancel" disabled></button>
         </div>
-        <div class="row" style="margin-top:0">
-          <button class="icon-btn" id="view-cards" data-icon="cards" data-tip="Show results as cards" aria-label="Show results as cards" aria-pressed="true"></button>
-          <button class="icon-btn" id="view-table" data-icon="table" data-tip="Show results as a sortable table" aria-label="Show results as a sortable table" aria-pressed="false"></button>
+        <div class="row end" style="margin-top:0">
           <button class="icon-btn" id="play-all" data-icon="sequence" data-tip="Play the latest run, one model after another" aria-label="Play latest run in sequence"></button>
           <button class="icon-btn" id="stop" data-icon="stop" data-tip="Stop playback" aria-label="Stop playback"></button>
-          <button class="icon-btn" id="legend-toggle" data-icon="info" data-tip="What the timings mean" aria-label="What the timings mean" aria-expanded="false" aria-controls="legend"></button>
           <button class="icon-btn" id="clear" data-icon="trash" data-tip="Clear all results and delete their audio files" aria-label="Clear all results and delete their audio files"></button>
         </div>
       </div>
-      <div class="muted" style="margin-top:8px">Models run one at a time so timings don't compete. The first run of a model downloads and compiles it, so run it twice for a warm number. Each run is a fresh process, so Wall includes loading every time; Synth is the warm number. Hover any icon for its label, or open the legend.</div>
-      <div class="legend" id="legend" hidden></div>
+      <div class="muted" style="margin-top:8px">Models run one at a time. The first run of a model downloads it, so expect a wait. Each card shows how long the whole run took; for comparable timings, use Benchmark.</div>
       <div class="error" id="error"></div>
     </section>
     <div id="results"><div class="empty">Pick models, then Generate.</div></div>
-    <div id="table-view" hidden></div>
   </div>
 </main>
 
-<script src="/workbench.js"></script>
+<main id="benchmark" role="tabpanel" aria-labelledby="tab-benchmark" hidden>
+  <div>
+    <section class="panel">
+      <h2>Texts</h2>
+      <div class="muted" id="bench-suite"></div>
+      <div id="bench-texts"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Procedure</h2>
+      <div class="row">
+        <label>Repeats <input type="number" id="bench-repeats" min="1" max="10" value="3"></label>
+        <label><input type="checkbox" id="bench-warmup" checked> Discard a warm-up run first</label>
+      </div>
+      <p class="muted">Every model runs at its default settings, one sample at a time. Each sample is a separate CLI process, so it includes starting up and loading the model. Timings with the model already loaded, as in uttr, need the persistent helper.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Models</h2>
+      <div id="bench-models"></div>
+      <p class="muted" id="bench-excluded"></p>
+    </section>
+  </div>
+
+  <div>
+    <section class="panel">
+      <div class="row spread" style="margin-top:0">
+        <div class="row" style="margin-top:0">
+          <button class="primary icon-btn" id="bench-run" data-icon="gauge" data-tip="Run the benchmark">Run</button>
+          <button class="icon-btn" id="bench-cancel" data-icon="cancel" data-tip="Cancel the benchmark" aria-label="Cancel the benchmark" disabled></button>
+          <span class="muted" id="bench-progress" aria-live="polite"></span>
+        </div>
+        <div class="row end" style="margin-top:0">
+          <button class="icon-btn" id="bench-legend-toggle" data-icon="info" data-tip="What the columns mean" aria-label="What the columns mean" aria-expanded="false" aria-controls="bench-legend"></button>
+        </div>
+      </div>
+      <div class="legend" id="bench-legend" hidden></div>
+      <div class="error" id="bench-error"></div>
+    </section>
+    <div id="bench-results"><div class="empty">Choose texts and models, then Run.</div></div>
+  </div>
+</main>
+
+<script type="module" src="/app.js"></script>
 </body>
 </html>

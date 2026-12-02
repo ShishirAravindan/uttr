@@ -1,12 +1,17 @@
 # TTS workbench (proof of concept)
 
-A local page for listening to FluidAudio's TTS models side by side before
-deciding whether uttr should adopt one. It is not part of the app build.
+A local page for deciding whether uttr's read-aloud should adopt one of
+FluidAudio's TTS models. It is not part of the app build. It has two views,
+because they answer different questions:
 
-Paste text or pick a preset, tick the models to compare, and Generate. The
-server calls `fluidaudiocli tts` once per model, one at a time, and the page
-plays each WAV with the reported load, synthesis, audio length, RTFx and wall
-time.
+- **Listen:** which voice sounds right? Try any text on any voice, sweep
+  voices, and compare by ear.
+- **Benchmark:** is a model fast and light enough? Fixed texts, default
+  settings and repeated samples, summarized as medians.
+
+The Benchmark view measures models, not uttr. Selection reading, chunking in
+the app, Stop and restart, and idle unloading are measured inside uttr (see
+the read-aloud benchmark in the backlog).
 
 ## Run
 
@@ -23,50 +28,55 @@ project setup, and `Tools/tts-workbench/server.py` runs it through uv directly.
 elsewhere, pass `--cli /path/to/fluidaudiocli` or set `FLUIDAUDIO_CLI`. The
 server uses only the Python standard library and listens on 127.0.0.1 only.
 
-## Controls
+## Listen
 
-- **Global:** playback speed, keep pitch, and volume apply to every player.
-  "Seed for all" overrides the seed only for models that take one.
-- **Voice sweeps:** voice settings (and NeuTTS emotions) are multi-selects, so
-  one Generate can cover every voice. The people icons in the Models header
-  pick every voice, or only the default, for all selected models. Each
-  combination runs as its own job, and Generate shows the total. PocketTTS
-  small takes a comma-separated voice list because its voices depend on the
-  downloaded model.
-- **Per model:** only the flags that backend accepts are shown and sent.
-  Selections, settings and text persist in the browser.
-- **Results:** each Generate adds a run. "Play latest in sequence" plays the
-  newest run in model order; starting one player pauses the others. Each
-  result can be run again, downloaded, or removed; removing a result or a run
-  deletes its folder under `runs/`. Clear deletes every folder in `runs/`,
+- **Playback:** speed, keep pitch, and volume apply to every player.
+- **Models:** only the flags each backend accepts are shown and sent. "Seed for
+  all" overrides the seed only for models that take one. Voice settings (and
+  NeuTTS emotions) are multi-selects; the people icons pick every voice, or
+  only the default, for all selected models. Each combination runs as its own
+  job, and Generate shows the total. PocketTTS small takes a comma-separated
+  voice list because its voices depend on the downloaded model.
+- **Results:** each Generate adds a run of cards. "Play latest in sequence"
+  plays the newest run in model order; starting one player pauses the others.
+  Each result can be run again, downloaded, or removed; removing a result or a
+  run deletes its folder under `runs/`. Clear deletes every folder in `runs/`,
   including earlier sessions, after a confirmation.
-- **Table view:** the grid and table icons switch between cards and a table
-  of every result, sortable by any column (missing values sort last), with a
-  play button per row.
-- **Icons:** controls and timings are icons; hover or focus one for its label.
-  The info button opens a legend explaining each timing.
+- **Timing:** each card shows one number, how long the whole run took. It
+  includes starting the process and loading the model, so it is a feel for
+  speed, not a measurement.
 
-## Reading the numbers
+Text, selections and settings persist in the browser. Icons show their label
+on hover or focus.
 
-Release builds of the CLI send their timing logs to the macOS unified log, not
-the terminal, so the server always passes `--metrics` and reads the JSON it
-writes. For Kokoro and PocketTTS, `--metrics` also transcribes the output with
-Parakeet to report WER (Parakeet downloads once); that adds to Wall but not to
-Load or Synth. PocketTTS small reports no timings, so only audio length and
-Wall show for it.
+## Benchmark
 
-**Memory** is the CLI process's peak resident memory, read when the process
-exits. For Kokoro and PocketTTS it includes the Parakeet check, and memory the
-Neural Engine holds may not be fully counted, so treat it as a rough
-comparison.
+Pick texts from the fixed suite (`read-aloud-v1`: a short sentence, a
+paragraph, a long passage), models, and a repeat count. Each model runs at its
+default settings; a warm-up run per model and text is discarded unless
+unticked. Samples keep no audio.
 
-- Each run is a fresh CLI process, so **Load** is paid every time. uttr keeps a
-  loaded voice, so **Synth** is closer to what a warm read costs.
-- The first run of a model downloads and compiles it; run it twice.
-- The CLI writes whole files, so PocketTTS's streaming time to first audio does
-  not show here; its Synth is the full-file time.
-- Chatterbox Turbo and Qwen3-TTS are not in FluidAudio. Compare them through
-  uttr's Read Aloud settings with the same text.
+The table has one row per model and text, sortable by any column, with the
+median and, below it, the range across samples. Memory is the highest peak
+across samples. The info button explains each column.
+
+How the numbers are produced:
+
+- Release builds of the CLI send their timing logs to the macOS unified log,
+  so the server always passes `--metrics` and reads the JSON it writes.
+- Each sample is a fresh CLI process, so **Load** is paid every time. uttr keeps
+  a loaded voice, so **Synth** is the closest number to a read in uttr, though
+  a fresh process's first inference can include one-time setup. Warm timings
+  need a persistent helper that keeps models loaded.
+- For Kokoro and PocketTTS, `--metrics` also transcribes the output with
+  Parakeet to report WER; that adds to Wall and Memory but not to Load or Synth.
+- **Memory** is the CLI process's peak resident memory, read when it exits.
+  Memory the Neural Engine holds may not be fully counted.
+- PocketTTS small reports no timings. The CLI writes whole files, so
+  PocketTTS's streaming time to first audio does not show.
+
+Listen and Benchmark never run at the same time: the server runs one
+synthesis at a time, and overlapping work would distort timings.
 
 ## Model storage
 

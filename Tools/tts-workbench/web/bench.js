@@ -1,0 +1,214 @@
+// Benchmark: fixed texts, default settings, repeated samples, summarized.
+
+import { $, el, fmt, fmtBytes, icon, post, store, work } from "./common.js";
+
+export const METRICS = [
+  { key: "load", label: "Load", icon: "load", text: "Loading and compiling the model inside the CLI process. uttr pays this once per voice, not per read." },
+  { key: "synthesis", label: "Synth", icon: "synth", text: "Generating the whole text with the model loaded. The closest number here to a read in uttr, though the first inference in a fresh process can include one-time setup." },
+  { key: "rtfx", label: "RTFx", icon: "rtfx", text: "Real-time factor: audio length ÷ synthesis time. 10× means 10 s of speech in 1 s. Below 1× can't keep up with playback." },
+  { key: "audio", label: "Audio", icon: "audio", text: "Length of the generated audio." },
+  { key: "wall", label: "Wall", icon: "wall", text: "The whole CLI run: process start, load, synthesis, and for Kokoro and PocketTTS a Parakeet check." },
+  { key: "memory", label: "Memory", icon: "memory", text: "Highest peak memory across samples. Includes the Parakeet check for Kokoro and PocketTTS; Neural Engine buffers may not be fully counted." },
+  { key: "wer", label: "WER", icon: "wer", text: "Word error rate when Parakeet transcribes the output: a rough intelligibility check (Kokoro and PocketTTS only)." },
+];
+
+let MODELS = [];
+let SUITE = { id: "", texts: [] };
+const selectedModels = new Set(store.get("bench.models", ["kokoro-ane", "chatterbox-nano", "pocket", "supertonic3"]));
+const selectedTexts = new Set(store.get("bench.texts", ["short", "paragraph"]));
+let rows = new Map();          // "model|text" -> { model, text, samples: [], failures: 0 }
+let sort = store.get("bench.sort", { key: null, dir: 1 });
+let running = false, cancelRequested = false;
+
+export function initBenchmark(config) {
+  MODELS = config.models.filter((m) => m.benchmark);
+  SUITE = config.benchmarkSuite;
+  $("bench-suite").textContent = `Suite ${SUITE.id}. Texts are fixed so results stay comparable.`;
+  renderTexts();
+  renderModels();
+  const excluded = config.models.filter((m) => !m.benchmark);
+  $("bench-excluded").textContent = excluded.length
+    ? `Not benchmarked here: ${excluded.map((m) => m.name).join(", ")}. Their runner can't yet produce timings comparable with uttr's.`
+    : "";
+  $("bench-repeats").value = store.get("bench.repeats", 3);
+  $("bench-warmup").checked = store.get("bench.warmup", true);
+  $("bench-repeats").addEventListener("input", () => { store.set("bench.repeats", clampRepeats()); updateCount(); });
+  $("bench-warmup").addEventListener("change", () => { store.set("bench.warmup", $("bench-warmup").checked); updateCount(); });
+  const legend = $("bench-legend");
+  for (const m of METRICS) legend.append(icon(m.icon), el("b", { text: m.label }), el("span", { text: m.text }));
+  $("bench-legend-toggle").addEventListener("click", () => {
+    legend.hidden = !legend.hidden;
+    $("bench-legend-toggle").setAttribute("aria-expanded", String(!legend.hidden));
+  });
+  $("bench-run").addEventListener("click", run);
+  $("bench-cancel").addEventListener("click", () => {
+    cancelRequested = true;
+    $("bench-cancel").disabled = true;
+    post("/api/cancel").catch(() => {});
+  });
+  work.onChange((owner) => { $("bench-run").disabled = owner !== null; });
+  updateCount();
+}
+
+function clampRepeats() {
+  const n = Math.round(Number($("bench-repeats").value) || 1);
+  return Math.min(10, Math.max(1, n));
+}
+
+function renderTexts() {
+  $("bench-texts").replaceChildren(...SUITE.texts.map((t) => {
+    const box = el("input", { type: "checkbox", value: t.id });
+    box.checked = selectedTexts.has(t.id);
+    box.addEventListener("change", () => {
+      box.checked ? selectedTexts.add(t.id) : selectedTexts.delete(t.id);
+      store.set("bench.texts", [...selectedTexts]);
+      updateCount();
+    });
+    return el("div", { class: "bench-text" },
+      el("label", {}, box, t.label, el("span", { class: "muted", text: `${t.text.length} characters` })),
+      el("details", {}, el("summary", { text: "Show text" }), el("p", { class: "quote", text: t.text })));
+  }));
+}
+
+function renderModels() {
+  $("bench-models").replaceChildren(...MODELS.map((m) => {
+    const box = el("input", { type: "checkbox", value: m.id });
+    box.checked = selectedModels.has(m.id);
+    box.addEventListener("change", () => {
+      box.checked ? selectedModels.add(m.id) : selectedModels.delete(m.id);
+      store.set("bench.models", [...selectedModels]);
+      updateCount();
+    });
+    return el("label", { class: "bench-model" }, box, m.name, m.badge ? el("span", { class: "badge", text: m.badge }) : null);
+  }));
+}
+
+function plan() {
+  const models = MODELS.filter((m) => selectedModels.has(m.id));
+  const texts = SUITE.texts.filter((t) => selectedTexts.has(t.id));
+  const repeats = clampRepeats(), warmup = $("bench-warmup").checked;
+  const steps = [];
+  for (const model of models) {
+    for (const text of texts) {
+      if (warmup) steps.push({ model, text, warmup: true });
+      for (let i = 1; i <= repeats; i++) steps.push({ model, text, repeat: i, repeats });
+    }
+  }
+  return steps;
+}
+
+function updateCount() {
+  const n = plan().length;
+  const label = $("bench-run").lastChild;
+  if (label && label.nodeType === Node.TEXT_NODE) label.textContent = n ? `Run ${n}` : "Run";
+}
+
+// Defaults only: the benchmark compares models, not settings.
+function defaultOptions(model) {
+  const options = {};
+  for (const option of model.options) options[option.flag] = option.default;
+  return options;
+}
+
+async function run() {
+  const steps = plan();
+  if (!steps.length) return ($("bench-error").textContent = "Choose at least one text and one model.");
+  if (running || !work.claim("benchmark")) return;
+  running = true; cancelRequested = false;
+  $("bench-error").textContent = "";
+  $("bench-cancel").disabled = false;
+  rows = new Map();
+  for (const step of steps) {
+    const key = `${step.model.id}|${step.text.id}`;
+    if (!rows.has(key)) rows.set(key, { model: step.model, text: step.text, samples: [], failures: 0, expected: 0 });
+    if (!step.warmup) rows.get(key).expected += 1;
+  }
+  renderTable();
+  for (const [i, step] of steps.entries()) {
+    if (cancelRequested) break;
+    $("bench-progress").textContent = `${i + 1} of ${steps.length}: ${step.model.name} · ${step.text.label} · `
+      + (step.warmup ? "warm-up" : `sample ${step.repeat} of ${step.repeats}`);
+    let result;
+    try {
+      result = await post("/api/synthesize", { model: step.model.id, text: step.text.text, options: defaultOptions(step.model), keepAudio: false });
+    } catch (error) {
+      result = { ok: false, error: String(error) };
+    }
+    if (step.warmup || cancelRequested) continue;
+    const row = rows.get(`${step.model.id}|${step.text.id}`);
+    if (result.ok) row.samples.push(sampleFrom(result));
+    else { row.failures += 1; row.lastError = result.error || (result.log || "").trim().split("\n").pop(); }
+    renderTable();
+  }
+  $("bench-progress").textContent = cancelRequested ? "Cancelled." : `Finished ${steps.length} runs.`;
+  running = false;
+  $("bench-cancel").disabled = true;
+  work.release("benchmark");
+}
+
+function sampleFrom(result) {
+  const t = result.timings || {};
+  return { load: t.load, synthesis: t.synthesis, rtfx: t.rtfx, audio: t.audio, wer: t.wer, wall: result.wall, memory: result.peakMemory };
+}
+
+// ---------- summary ----------
+function values(row, key) { return row.samples.map((s) => s[key]).filter((v) => typeof v === "number"); }
+function median(list) {
+  if (!list.length) return null;
+  const s = [...list].sort((a, b) => a - b), mid = s.length >> 1;
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+function summary(row, key) {
+  const list = values(row, key);
+  if (!list.length) return null;
+  return { median: key === "memory" ? Math.max(...list) : median(list), min: Math.min(...list), max: Math.max(...list), n: list.length };
+}
+const SHOW = {
+  load: fmt, synthesis: fmt, audio: fmt, wall: fmt, memory: fmtBytes,
+  rtfx: (v) => v == null ? "–" : `${v.toFixed(1)}×`,
+  wer: (v) => v == null ? "–" : `${(v * 100).toFixed(1)}%`,
+};
+
+const COLUMNS = [
+  { key: "model", label: "Model", get: (r) => r.model.name },
+  { key: "text", label: "Text", get: (r) => SUITE.texts.findIndex((t) => t.id === r.text.id), show: (r) => r.text.label },
+  { key: "n", label: "Samples", num: true, get: (r) => r.samples.length, show: (r) => `${r.samples.length}/${r.expected}`,
+    tip: "Successful samples out of those planned. Warm-up runs aren't counted." },
+  ...METRICS.map((m) => ({ key: m.key, label: m.label, num: true, metric: m, get: (r) => summary(r, m.key)?.median })),
+];
+
+function cell(row, column) {
+  if (!column.metric) return el("td", { class: column.num ? "num" : "", text: column.show ? column.show(row) : column.get(row) });
+  const s = summary(row, column.key);
+  const show = SHOW[column.key];
+  if (!s) return el("td", { class: "num", text: "–" });
+  const spread = s.n > 1 && column.key !== "memory" && s.max > s.min ? el("div", { class: "range", text: `${show(s.min)} – ${show(s.max)}` }) : null;
+  return el("td", { class: "num" }, show(s.median), spread);
+}
+
+function renderTable() {
+  const root = $("bench-results");
+  const list = [...rows.values()];
+  if (!list.length) return root.replaceChildren(el("div", { class: "empty", text: "Choose texts and models, then Run." }));
+  const column = COLUMNS.find((c) => c.key === sort.key);
+  if (column) {
+    list.sort((a, b) => {
+      const x = column.get(a), y = column.get(b);
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;  // missing values last in either direction
+      if (y == null) return -1;
+      return (column.num || typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir;
+    });
+  }
+  const head = el("tr", {}, ...COLUMNS.map((c) => {
+    const active = sort.key === c.key;
+    const tip = c.metric ? `${c.metric.label}: ${c.metric.text}${c.key === "memory" ? "" : " Median, with the range below."}` : (c.tip || `Sort by ${c.label.toLowerCase()}`);
+    return el("th", { scope: "col", class: c.num ? "num" : "", "aria-sort": active ? (sort.dir > 0 ? "ascending" : "descending") : "none" },
+      el("button", { class: "sort", "data-tip": tip,
+        onclick: () => { sort = { key: c.key, dir: active ? -sort.dir : 1 }; store.set("bench.sort", sort); renderTable(); } },
+        c.label, active ? (sort.dir > 0 ? " ▲" : " ▼") : ""));
+  }));
+  const body = list.map((row) => el("tr", { class: row.failures ? "has-failures" : "", title: row.failures ? `${row.failures} failed: ${row.lastError || "see the server log"}` : "" },
+    ...COLUMNS.map((c) => cell(row, c))));
+  root.replaceChildren(el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), el("tbody", {}, ...body))));
+}
