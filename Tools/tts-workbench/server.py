@@ -32,10 +32,12 @@ from runner import FluidAudioRunner, quote, wait_with_usage
 
 HERE = Path(__file__).resolve().parent
 RUNS = HERE / "runs"
+WEB = HERE / "web"
 DEFAULT_CLI = HERE / ".fluidaudio" / "FluidAudio" / ".build" / "release" / "fluidaudiocli"
 MAX_TEXT = 5000
 # The first run of a model downloads and compiles it, which can take minutes.
 RUN_TIMEOUT = 1800
+STATIC_NAME = re.compile(r"^[a-z0-9-]+\.(html|css|js)$")
 RUN_ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
 
 
@@ -134,6 +136,12 @@ def make_handler(workbench):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(HERE), **kwargs)
 
+        def end_headers(self):
+            # Revalidate page assets so a git pull shows up on reload.
+            if self.path.startswith("/web/"):
+                self.send_header("Cache-Control", "no-cache")
+            super().end_headers()
+
         def log_message(self, fmt, *args):
             sys.stderr.write("[workbench] " + (fmt % args) + "\n")
 
@@ -141,12 +149,16 @@ def make_handler(workbench):
             path = self.path.split("?", 1)[0]
             if path == "/api/config":
                 return self._json({"models": MODELS, "status": workbench.status(), "maxText": MAX_TEXT})
-            if path in ("/", "/index.html"):
-                self.path = "/index.html"
+            page = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
+            if STATIC_NAME.match(page) and (WEB / page).is_file():
+                self.path = "/web/" + page
                 return super().do_GET()
             if path.startswith("/runs/") and ".." not in path and path.endswith(".wav"):
                 return super().do_GET()
             self.send_error(HTTPStatus.NOT_FOUND)
+
+        def do_HEAD(self):
+            self.send_error(HTTPStatus.METHOD_NOT_ALLOWED)
 
         def do_POST(self):
             path = self.path.split("?", 1)[0]

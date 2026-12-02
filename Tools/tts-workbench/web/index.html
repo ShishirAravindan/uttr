@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TTS Workbench</title>
+<link rel="stylesheet" href="/workbench.css">
+</head>
+<body>
+<header>
+  <h1>TTS Workbench</h1>
+  <span class="status" id="cli-status">Connecting…</span>
+</header>
+<main>
+  <div>
+    <section class="panel">
+      <h2>Text</h2>
+      <div class="row" style="margin-top:0">
+        <label>Preset <select id="preset"></select></label>
+        <span class="muted" id="count"></span>
+      </div>
+      <textarea id="text" spellcheck="false" style="margin-top:8px"></textarea>
+    </section>
+
+    <section class="panel">
+      <h2>Global</h2>
+      <div class="row">
+        <label>Playback speed <input type="range" id="rate" min="0.5" max="2" step="0.05" value="1"></label>
+        <span id="rate-value" class="muted">1.00×</span>
+        <button class="link icon-btn" id="rate-reset" data-icon="reset" data-tip="Reset to 1×" aria-label="Reset playback speed"></button>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="pitch" checked> Keep pitch when changing speed</label>
+      </div>
+      <div class="row">
+        <label>Volume <input type="range" id="volume" min="0" max="1" step="0.05" value="1"></label>
+      </div>
+      <div class="row">
+        <label>Seed for all <input type="number" id="global-seed" min="0" placeholder="per model"></label>
+        <span class="muted">Applies only to models that take a seed.</span>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="autoplay"> Play each result when it finishes</label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="row spread" style="margin-top:0">
+        <h2 style="margin:0">Models</h2>
+        <span><button class="link icon-btn" id="voices-all" data-icon="voices" data-tip="Every voice for the selected models" aria-label="Every voice for the selected models"></button><button class="link icon-btn" id="voices-default" data-icon="voice" data-tip="Default voice for the selected models" aria-label="Default voice for the selected models"></button></span>
+      </div>
+      <div id="models"></div>
+    </section>
+  </div>
+
+  <div>
+    <section class="panel">
+      <div class="row spread" style="margin-top:0">
+        <div class="row" style="margin-top:0">
+          <button class="primary icon-btn" id="generate" data-icon="generate" data-tip="Run the selected models on the text">Generate</button>
+          <button class="icon-btn" id="cancel" data-icon="cancel" data-tip="Cancel the remaining models" aria-label="Cancel" disabled></button>
+        </div>
+        <div class="row" style="margin-top:0">
+          <button class="icon-btn" id="view-cards" data-icon="cards" data-tip="Show results as cards" aria-label="Show results as cards" aria-pressed="true"></button>
+          <button class="icon-btn" id="view-table" data-icon="table" data-tip="Show results as a sortable table" aria-label="Show results as a sortable table" aria-pressed="false"></button>
+          <button class="icon-btn" id="play-all" data-icon="sequence" data-tip="Play the latest run, one model after another" aria-label="Play latest run in sequence"></button>
+          <button class="icon-btn" id="stop" data-icon="stop" data-tip="Stop playback" aria-label="Stop playback"></button>
+          <button class="icon-btn" id="legend-toggle" data-icon="info" data-tip="What the timings mean" aria-label="What the timings mean" aria-expanded="false" aria-controls="legend"></button>
+          <button class="icon-btn" id="clear" data-icon="trash" data-tip="Clear all results and delete their audio files" aria-label="Clear all results and delete their audio files"></button>
+        </div>
+      </div>
+      <div class="muted" style="margin-top:8px">Models run one at a time so timings don't compete. The first run of a model downloads and compiles it, so run it twice for a warm number. Each run is a fresh process, so Wall includes loading every time; Synth is the warm number. Hover any icon for its label, or open the legend.</div>
+      <div class="legend" id="legend" hidden></div>
+      <div class="error" id="error"></div>
+    </section>
+    <div id="results"><div class="empty">Pick models, then Generate.</div></div>
+    <div id="table-view" hidden></div>
+  </div>
+</main>
+
+<script src="/workbench.js"></script>
+</body>
+</html>
