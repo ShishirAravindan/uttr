@@ -1,7 +1,7 @@
 # TTS workbench (proof of concept)
 
 A local page for deciding whether uttr's read-aloud should adopt one of
-FluidAudio's TTS models. It is not part of the app build. It has two views,
+FluidAudio's TTS models, heard next to uttr's own expressive voices. It is not part of the app build. It has two views,
 because they answer different questions:
 
 - **Listen:** which voice sounds right? Try any text on any voice, sweep
@@ -30,6 +30,12 @@ server uses only the Python standard library and listens on 127.0.0.1 only.
 
 ## Listen
 
+- **Engines:** FluidAudio models run through `fluidaudiocli`. uttr's six
+  expressive presets (Chatterbox Turbo, Chatterbox, Qwen3-TTS CustomVoice and
+  VoiceDesign, Orpheus, Marvis) run through Python mlx-audio with `uv tool run`.
+  They use the same weights as uttr but a different runtime, so they are for
+  listening only and stay out of Benchmark. The header shows whether each
+  engine is ready; mlx-audio needs an Apple silicon Mac and `uv` on `PATH`.
 - **Playback:** speed, keep pitch, and volume apply to every player.
 - **Models:** only the flags each backend accepts are shown and sent. "Seed for
   all" overrides the seed only for models that take one. Voice settings (and
@@ -86,7 +92,16 @@ synthesis at a time, and overlapping work would distort timings.
 
 ## Model storage
 
-FluidAudio keeps TTS models in `~/.cache/fluidaudio/Models/` and ASR models
+Nothing downloads until a model's first run, so that run takes longer.
+
+**mlx-audio:** uv builds the Python environment (`mlx-audio==0.6.9` on Python
+3.12) on first use and keeps it in uv's cache; `uv cache clean mlx-audio`
+removes it. Model weights download through Hugging Face into its cache,
+`~/.cache/huggingface/hub` unless `HF_HOME` or `HF_HUB_CACHE` says otherwise.
+They are separate from the copies uttr downloads into its own Voice Models
+folder.
+
+**FluidAudio** keeps TTS models in `~/.cache/fluidaudio/Models/` and ASR models
 (Parakeet, used for WER) in `~/Library/Application Support/FluidAudio/Models/`.
 They stay until deleted. uttr isn't sandboxed and uses FluidAudio's defaults
 for Kokoro and Parakeet, so it shares those folders. Note that FluidAudio

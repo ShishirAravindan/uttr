@@ -29,7 +29,7 @@ from pathlib import Path
 
 from catalog import BENCHMARK_SUITE, MODELS, MODELS_BY_ID, BadRequest, build_args
 from reports import ReportStore, environment
-from runner import FluidAudioRunner, quote, wait_with_usage
+from runner import FluidAudioRunner, MlxAudioRunner, quote, wait_with_usage
 
 HERE = Path(__file__).resolve().parent
 RUNS = HERE / "runs"
@@ -86,7 +86,7 @@ class Workbench:
         with self.lock:
             started = time.monotonic()
             process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                       text=True, cwd=str(out_dir))
+                                       text=True, cwd=str(out_dir), env=runner.env())
             self.current = process
             self.current_run = run_id
             try:
@@ -174,6 +174,7 @@ def make_handler(workbench):
                 return self._json({"ok": False, "error": str(error)}, HTTPStatus.NOT_FOUND)
             if path == "/api/config":
                 return self._json({"models": MODELS, "status": workbench.status(), "maxText": MAX_TEXT,
+                                   "engines": {name: r.status() for name, r in workbench.runners.items()},
                                    "benchmarkSuite": BENCHMARK_SUITE})
             page = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
             if STATIC_NAME.match(page) and (WEB / page).is_file():
@@ -231,7 +232,7 @@ def main():
     args = parser.parse_args()
 
     RUNS.mkdir(exist_ok=True)
-    workbench = Workbench([FluidAudioRunner(args.cli)])
+    workbench = Workbench([FluidAudioRunner(args.cli), MlxAudioRunner()])
     status = workbench.status()
     if not status["ready"]:
         print("fluidaudiocli not found at %s. Run Tools/tts-workbench/setup.sh or pass --cli." % args.cli)

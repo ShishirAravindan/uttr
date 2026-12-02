@@ -110,8 +110,73 @@ MODELS = [
         ],
     },
 ]
+
+# uttr's expressive presets, run through mlx-audio's Python generator. Repos
+# match Swift/Speech/SpeechModels.swift; voices and defaults match uttr's.
+# Weights download on a model's first run.
+TEMPERATURE = {"flag": "--temperature", "label": "Temperature", "type": "float", "min": 0.0, "max": 2.0,
+               "step": 0.05, "default": None, "hint": "blank = model default"}
+MODELS += [
+    {
+        "engine": "mlx-audio", "id": "mlx.chatterbox-turbo", "name": "Chatterbox Turbo",
+        "repo": "mlx-community/chatterbox-turbo-8bit",
+        "note": "uttr's expressive default. About 1.2 GB on first use.",
+        "options": [dict(TEMPERATURE)],
+    },
+    {
+        "engine": "mlx-audio", "id": "mlx.chatterbox", "name": "Chatterbox", "badge": "slow",
+        "repo": "mlx-community/chatterbox-fp16",
+        "note": "Full Chatterbox with emotion exaggeration. About 3 GB on first use.",
+        "options": [
+            {"flag": "--exaggeration", "label": "Exaggeration", "type": "float", "min": 0.0, "max": 2.0, "step": 0.05, "default": 0.5},
+            {"flag": "--cfg_scale", "label": "Guidance", "type": "float", "min": 0.0, "max": 3.0, "step": 0.05,
+             "default": None, "hint": "blank = model default"},
+            dict(TEMPERATURE),
+        ],
+    },
+    {
+        "engine": "mlx-audio", "id": "mlx.qwen3-customvoice", "name": "Qwen3-TTS 0.6B CustomVoice",
+        "repo": "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16",
+        "note": "Named speakers with an optional style instruction. About 2.5 GB on first use.",
+        "options": [
+            {"flag": "--voice", "label": "Speakers", "type": "text", "default": "Ryan", "sweep": True,
+             "hint": "e.g. Ryan, Vivian, Serena; comma-separate to try several"},
+            {"flag": "--instruct", "label": "Style", "type": "prose", "default": "",
+             "hint": "optional, e.g. \"cheerful and quick\""},
+        ],
+    },
+    {
+        "engine": "mlx-audio", "id": "mlx.qwen3-voicedesign", "name": "Qwen3-TTS 1.7B VoiceDesign", "badge": "large",
+        "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16",
+        "note": "Describe the voice you want. About 4.5 GB on first use.",
+        "options": [
+            {"flag": "--instruct", "label": "Voice", "type": "prose",
+             "default": "A warm, articulate audiobook narrator with a calm, measured pace who lets emotion come through in dialogue."},
+        ],
+    },
+    {
+        "engine": "mlx-audio", "id": "mlx.orpheus", "name": "Orpheus 3B (4-bit)",
+        "repo": "mlx-community/orpheus-3b-0.1-ft-4bit",
+        "note": "Expressive, with eight voices. About 2 GB on first use.",
+        "options": [
+            {"flag": "--voice", "label": "Voice", "type": "choice", "default": "tara", "sweep": True,
+             "choices": ["tara", "leah", "jess", "leo", "dan", "mia", "zac", "zoe"]},
+            dict(TEMPERATURE),
+        ],
+    },
+    {
+        "engine": "mlx-audio", "id": "mlx.marvis", "name": "Marvis 250M",
+        "repo": "Marvis-AI/marvis-tts-250m-v0.2-MLX-8bit",
+        "note": "Small conversational model. About 1 GB on first use.",
+        "options": [
+            {"flag": "--voice", "label": "Voice", "type": "choice", "default": "conversational_a", "sweep": True,
+             "choices": ["conversational_a", "conversational_b"]},
+        ],
+    },
+]
 MODELS_BY_ID = {m["id"]: m for m in MODELS}
 SAFE_TEXT_OPTION = re.compile(r"^[A-Za-z0-9_.\-]{0,64}$")
+MAX_PROSE = 300
 
 
 class BadRequest(Exception):
@@ -141,6 +206,11 @@ def build_args(model, raw_options):
             if not option["min"] <= number <= option["max"]:
                 raise BadRequest("%s must be between %s and %s" % (option["label"], option["min"], option["max"]))
             value = number
+        elif kind == "prose":
+            # Free text such as a style instruction. It is passed as one argument,
+            # never through a shell, so only length and control characters matter.
+            if not isinstance(value, str) or len(value) > MAX_PROSE or any(ord(c) < 32 for c in value):
+                raise BadRequest("%s must be plain text up to %d characters" % (option["label"], MAX_PROSE))
         elif kind == "text":
             if not isinstance(value, str) or not SAFE_TEXT_OPTION.match(value):
                 raise BadRequest("%s may only use letters, digits, '.', '_' and '-'" % option["label"])

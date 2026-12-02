@@ -1,6 +1,6 @@
 // Boots the workbench: loads the catalog, then wires the two views and tabs.
 
-import { $, hydrateIcons, store } from "./common.js";
+import { $, el, hydrateIcons, store } from "./common.js";
 import { initBenchmark } from "./bench.js";
 import { initListen } from "./listen.js";
 
@@ -36,9 +36,12 @@ function setUpTabs() {
 hydrateIcons();
 setUpTabs();
 fetch("/api/config").then((r) => r.json()).then((config) => {
+  // One chip per engine; hover shows where it runs from or what's missing.
   const status = $("cli-status");
-  status.textContent = config.status.ready ? `fluidaudiocli: ${config.status.cli}` : `fluidaudiocli not found at ${config.status.cli} — run setup.sh`;
-  status.classList.toggle("bad", !config.status.ready);
+  status.replaceChildren(...Object.entries(config.engines).map(([name, engine]) =>
+    el("span", { class: "engine-chip " + (engine.ready ? "ok" : "bad"), tabindex: "0",
+      "data-tip": engine.ready ? (engine.cli || engine.uv || "Ready") : engine.problem },
+      (engine.ready ? "● " : "○ ") + name)));
   initListen(config);
   initBenchmark(config);
 }).catch(() => { $("cli-status").textContent = "Server not reachable"; $("cli-status").classList.add("bad"); });

@@ -12,7 +12,13 @@ const PRESETS = {
 };
 const STATES = { queued: ["Queued", ""], running: ["Running…", "run"], done: ["Done", "ok"], failed: ["Failed", "bad"], cancelled: ["Cancelled", "bad"] };
 
+const ENGINES = {
+  "fluidaudio": { label: "FluidAudio", detail: "Core ML models through fluidaudiocli" },
+  "mlx-audio": { label: "mlx-audio", detail: "uttr's expressive presets through Python mlx-audio, run with uv. Same weights as uttr, different runtime." },
+};
+
 let MODELS = [];
+let ENGINE_STATUS = {};
 let maxText = 5000;
 const selected = new Set(store.get("selected", ["kokoro-ane", "chatterbox-nano", "pocket", "supertonic3"]));
 const optionValues = store.get("options", {});   // { modelId: { flag: value } }
@@ -21,6 +27,7 @@ let running = false, cancelRequested = false, sequence = null;
 
 export function initListen(config) {
   MODELS = config.models;
+  ENGINE_STATUS = config.engines || {};
   maxText = config.maxText;
   setUpText();
   setUpPlayback();
@@ -138,6 +145,10 @@ function optionInput(model, option) {
     input = el("input", { type: "checkbox" });
     input.checked = !!value;
     input.addEventListener("change", () => setValue(model, option, input.checked));
+  } else if (option.type === "prose") {
+    input = el("textarea", { rows: "2", class: "prose", placeholder: option.hint || "" });
+    input.value = value ?? "";
+    input.addEventListener("input", () => setValue(model, option, input.value));
   } else if (option.type === "text") {
     input = el("input", { type: "text", value: value ?? "", placeholder: option.hint || "" });
     input.addEventListener("input", () => setValue(model, option, input.value));
@@ -152,10 +163,21 @@ function optionInput(model, option) {
 function renderModels() {
   const root = $("models");
   root.replaceChildren();
+  let engine = null;
   for (const model of MODELS) {
-    const on = selected.has(model.id);
+    const status = ENGINE_STATUS[model.engine] || { ready: true };
+    if (model.engine !== engine) {
+      engine = model.engine;
+      const info = ENGINES[engine] || { label: engine, detail: "" };
+      root.append(el("div", { class: "engine-head" },
+        el("span", { class: "engine-name", text: info.label }),
+        el("span", { class: "muted", text: info.detail }),
+        status.ready ? null : el("div", { class: "error", text: status.problem })));
+    }
+    const on = selected.has(model.id) && status.ready;
     const checkbox = el("input", { type: "checkbox", id: "m-" + model.id });
     checkbox.checked = on;
+    checkbox.disabled = !status.ready;
     checkbox.addEventListener("change", () => {
       checkbox.checked ? selected.add(model.id) : selected.delete(model.id);
       store.set("selected", [...selected]);
@@ -207,7 +229,8 @@ function expand(model) {
   }
   return combos.map((c) => ({ model: model.id, options: c.options, label: c.label.join(" · ") }));
 }
-function plannedJobs() { return MODELS.filter((m) => selected.has(m.id)).flatMap(expand); }
+function usable(model) { return (ENGINE_STATUS[model.engine] || { ready: true }).ready; }
+function plannedJobs() { return MODELS.filter((m) => selected.has(m.id) && usable(m)).flatMap(expand); }
 function updateCount() {
   const n = MODELS.length ? plannedJobs().length : 0;
   const label = $("generate").lastChild;
@@ -225,9 +248,13 @@ function setVoices(all) {
 function describe(model, options) {
   return model.options
     .filter((o) => options[o.flag] !== null && options[o.flag] !== "" && options[o.flag] !== undefined && options[o.flag] !== false)
-    .map((o) => o.type === "flag" ? o.label.split(" (")[0] : `${o.label.toLowerCase()} ${options[o.flag]}`)
+    .map((o) => o.type === "flag" ? o.label.split(" (")[0]
+      : o.type === "prose" ? `${o.label.toLowerCase()} “${truncate(options[o.flag], 48)}”`
+      : `${o.label.toLowerCase()} ${options[o.flag]}`)
     .join(" · ");
 }
+
+function truncate(text, n) { return text.length > n ? text.slice(0, n - 1) + "…" : text; }
 
 // ---------- results ----------
 function renderResult(job) {

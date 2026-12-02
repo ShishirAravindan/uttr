@@ -130,3 +130,11 @@ p.muted { margin: 8px 0 0; }
 .report.current { color: var(--accent); }
 .report .actions { margin-top: 0; }
 .report [data-tip]:hover::after, .report [data-tip]:focus-visible::after { left: auto; right: 0; transform: none; }
+.engine-head { margin: 14px 0 2px; }
+.engine-head:first-child { margin-top: 4px; }
+.engine-name { font-weight: 600; margin-right: 6px; }
+textarea.prose { min-height: 0; font-size: 12px; padding: 6px; }
+.status { display: inline-flex; gap: 10px; margin-left: auto; }
+.engine-chip { font-size: 12px; }
+.engine-chip.ok { color: var(--ok); }
+.engine-chip.bad { color: var(--bad); }
