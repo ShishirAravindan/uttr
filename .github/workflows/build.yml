@@ -44,6 +44,12 @@ jobs:
             Tests/CleanupEngineChecks.swift -o "$RUNNER_TEMP/uttr-cleanup-checks"
           "$RUNNER_TEMP/uttr-cleanup-checks"
 
+      - name: Check local cleanup
+        run: |
+          swiftc -parse-as-library Swift/Logger.swift Swift/Cleanup/TextCleanup.swift Swift/Cleanup/LocalCleanupBackend.swift \
+            Tests/LocalCleanupChecks.swift -o "$RUNNER_TEMP/uttr-local-cleanup-checks"
+          python3 Tests/local_cleanup_stub.py "$RUNNER_TEMP/uttr-local-cleanup-checks"
+
       - name: Check Clipboard
         run: |
           swiftc Swift/ClipboardTransaction.swift Tests/ClipboardChecks.swift -o "$RUNNER_TEMP/uttr-clipboard-checks"

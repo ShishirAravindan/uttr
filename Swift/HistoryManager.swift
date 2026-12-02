@@ -113,7 +113,7 @@ class HistoryManager: ObservableObject {
             self.saveHistory()
         }
         
-        logger.log("Added \(kind.rawValue) to history: \(text.prefix(30))...", level: .info)
+        logger.log("Added \(kind.rawValue) to history (\(text.count) characters)", level: .info)
     }
     
     func copyToClipboard(_ entry: TranscriptionEntry) {

@@ -6,9 +6,9 @@ uttr uses a YAML configuration file stored at:
 ~/Library/Application Support/uttr/settings.yaml
 ```
 
-Edit settings via the app's Settings UI or by editing the YAML directly.
-Quit the app before editing the file, then relaunch to load it. The app does not
-watch the YAML for external changes. Debug and Release share this file.
+To open the YAML in your editor, go to Settings → Developer Mode and click
+**Open** next to `settings.yaml`. Quit uttr before editing the file, then relaunch
+to load the changes. Debug and Release share this file.
 
 ## Settings Reference
 
@@ -123,7 +123,7 @@ cleanup:
   clean_dictation: false                          # clean dictation before pasting
 ```
 
-Settings → Cleanup edits the prompt; Restore default removes the key. Both selection and dictation use the same prompt and framing; see [Cleanup](cleanup.md).
+Set `cleanup.base_url` to a same-Mac server API prefix (such as `http://127.0.0.1:1234/v1`) and relaunch to discover local models. Settings → Cleanup saves the chosen local model as `cleanup.model`, or clears it when Apple Intelligence is chosen. Unrelated saves preserve both values. Settings → Cleanup edits the prompt; Restore default removes the key. Both selection and dictation use the same prompt and framing; see [Cleanup](cleanup.md).
 
 ## Full Example
 

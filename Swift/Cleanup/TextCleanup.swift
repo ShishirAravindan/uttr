@@ -1,5 +1,10 @@
 import Foundation
 
+struct LocalCleanupError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
 /// Produces a cleaned version of some text.
 @MainActor
 protocol CleanupGenerating: AnyObject {
@@ -64,26 +69,28 @@ final class TextCleanup {
     /// The system model's context is small; longer text is left alone.
     nonisolated static let maxCharacters = 4000
 
-    private let backend: CleanupGenerating
+    private let makeBackend: () -> CleanupGenerating
     private var generation: Task<Void, Never>?
 
     init(backend: CleanupGenerating) {
-        self.backend = backend
+        self.makeBackend = { backend }
     }
 
-    var isAvailable: Bool { backend.isAvailable }
+    init(makeBackend: @escaping () -> CleanupGenerating) { self.makeBackend = makeBackend }
 
-    func clean(_ text: String, instructions: String) async throws -> CleanupResult {
+    var isAvailable: Bool { makeBackend().isAvailable }
+
+    func clean(_ text: String, instructions: String, backend selectedBackend: CleanupGenerating? = nil) async throws -> CleanupResult {
         try Task.checkCancellation()
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return .original(text, .unchanged) }
         guard text.count <= Self.maxCharacters else { return .original(text, .tooLong) }
+        let backend = selectedBackend ?? makeBackend()
         guard backend.isAvailable else { return .original(text, .unavailable) }
         guard backend.supports(body) else { return .original(text, .unsupportedLanguage) }
         guard generation == nil else { return .original(text, .busy) }
 
         let pending = PendingCleanup()
-        let backend = self.backend
         let task = Task { [weak self] in
             do {
                 let candidate = try await backend.generate(body, instructions: instructions)
@@ -98,7 +105,8 @@ final class TextCleanup {
                 }
                 pending.finish(.success(result))
             } catch {
-                pending.finish(.success(.original(text, .failed)))
+                if error is LocalCleanupError { pending.finish(.failure(error)) }
+                else { pending.finish(.success(.original(text, .failed))) }
             }
             self?.generation = nil
         }

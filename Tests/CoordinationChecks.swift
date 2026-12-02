@@ -17,6 +17,8 @@ struct CoordinationChecks {
         await checkWaitingForVoice()
         await checkReadAloudTransport()
         await checkInstruct()
+        await checkCleanupSnapshots()
+        await checkLocalCleanupFailure()
         await checkPriorityRejections()
         await checkBlockedRecording()
         await checkQuit()
@@ -81,6 +83,65 @@ struct CoordinationChecks {
 // MARK: - Scenarios
 
 extension CoordinationChecks {
+    @MainActor
+    static func checkLocalCleanupFailure() async {
+        let h = Harness()
+        h.cleanDictation = true
+        h.failLocalCleanup = true
+        h.coordinator.request(.toggleRecord)
+        h.coordinator.request(.toggleRecord)
+        await settle()
+        h.transcriptions[0].open(.success("raw transcript"))
+        await settle()
+        precondition(h.history == ["dictation:raw transcript"] && h.pastes.isEmpty)
+        precondition(h.feedback.reports == [.init(.failure("Cleanup failed: Server unavailable"), flash: true)])
+        await settle()
+        precondition(h.history.count == 1 && h.pastes.isEmpty)
+        h.failLocalCleanup = false
+        h.coordinator.request(.toggleRecord)
+        h.coordinator.request(.toggleRecord)
+        await settle()
+        h.transcriptions[1].open(.success("next"))
+        await settle()
+        h.dictationCleanups[0].open(.original("next", .unchanged))
+        await settle()
+        precondition(h.pastes == ["next"])
+    }
+
+    @MainActor
+    static func checkCleanupSnapshots() async {
+        let selection = Harness()
+        selection.cleanupModel = "first"
+        selection.coordinator.request(.instruct)
+        selection.cleanupModel = "second"
+        await settle()
+        selection.selections[0].open("text")
+        await settle()
+        precondition(selection.usedCleanupModels == ["first"])
+        selection.selectionCleanups[0].open(.success(.original("text", .unchanged)))
+        await settle()
+        selection.coordinator.request(.instruct)
+        await settle()
+        selection.selections[1].open("text")
+        await settle()
+        precondition(selection.usedCleanupModels == ["first", "second"])
+        selection.selectionCleanups[1].open(.success(.original("text", .unchanged)))
+        await settle()
+
+        let dictation = Harness()
+        dictation.cleanDictation = true
+        dictation.cleanupModel = "first"
+        dictation.coordinator.request(.toggleRecord)
+        dictation.cleanupModel = "second"
+        dictation.coordinator.request(.toggleRecord)
+        await settle()
+        dictation.transcriptions[0].open(.success("text"))
+        await settle()
+        precondition(dictation.usedCleanupModels == ["first"])
+        dictation.dictationCleanups[0].open(.original("text", .unchanged))
+        await settle()
+    }
+
     @MainActor
     static func checkDictation() async {
         let h = Harness()
@@ -511,6 +572,9 @@ final class FakeFeedback: ActionFeedback {
 final class Harness {
     var providerReady = true
     var cleanDictation = false
+    var failLocalCleanup = false
+    var cleanupModel = "apple"
+    var usedCleanupModels: [String] = []
     var frontmost: pid_t = 10
     var holdPastes = false
     var captures = 0
@@ -553,11 +617,6 @@ final class Harness {
             },
             discardAudio: { [unowned self] in discarded.append($0) },
             dictationCleanupEnabled: { [unowned self] in cleanDictation },
-            cleanDictation: { [unowned self] _ in
-                let gate = Gate<CleanupResult>()
-                dictationCleanups.append(gate)
-                return await gate.wait()
-            },
             accessibilityGranted: { true },
             instructAvailable: { true },
             readSelection: { [unowned self] in
@@ -569,11 +628,6 @@ final class Harness {
                 let text = await gate.wait()
                 readsInFlight -= 1
                 return text
-            },
-            cleanSelection: { [unowned self] _ in
-                let gate = Gate<Result<CleanupResult, Error>>()
-                selectionCleanups.append(gate)
-                return try await gate.wait().get()
             },
             speak: { [unowned self] text, done in
                 spoken.append(text)
@@ -613,7 +667,25 @@ final class Harness {
                     }
                 }
             },
-            skipSpeech: { [unowned self] in skips += 1 }
+            skipSpeech: { [unowned self] in skips += 1 },
+            prepareCleanup: { [unowned self] action in
+                let model = cleanupModel
+                if action == .dictation {
+                    return { [unowned self] _ in
+                        usedCleanupModels.append(model)
+                        if failLocalCleanup { throw LocalCleanupError(message: "Server unavailable") }
+                        let gate = Gate<CleanupResult>()
+                        dictationCleanups.append(gate)
+                        return await gate.wait()
+                    }
+                }
+                return { [unowned self] _ in
+                    usedCleanupModels.append(model)
+                    let gate = Gate<Result<CleanupResult, Error>>()
+                    selectionCleanups.append(gate)
+                    return try await gate.wait().get()
+                }
+            }
         )
         coordinator = ActionCoordinator(services: services, feedback: feedback, logger: logger)
     }
