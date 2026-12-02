@@ -27,7 +27,8 @@ from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from catalog import BENCHMARK_SUITE, MODELS, MODELS_BY_ID, BadRequest, build_args
+from catalog import BENCHMARK_SUITE, MODELS, MODELS_BY_ID, BadRequest, build_args, normalize_options
+from helper_client import HelperError, WarmHelper
 from listening import ListeningStore
 from reports import ReportStore, environment
 from storage import delete_download, list_downloads
@@ -47,8 +48,9 @@ RUN_ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
 
 
 class Workbench:
-    def __init__(self, runners):
+    def __init__(self, runners, helper=None):
         self.runners = {runner.engine: runner for runner in runners}
+        self.helper = helper or WarmHelper()
         self.lock = threading.Lock()  # one synthesis at a time keeps timings comparable
         self.current = None
         self.current_run = None
@@ -124,6 +126,52 @@ class Workbench:
             "command": " ".join(quote(part) for part in [Path(command[0]).name] + command[1:]),
         }
 
+    def warm(self, request):
+        """One synthesis through the helper, which keeps the model loaded between
+        requests. Load time is reported only on the request that loaded it."""
+        model = MODELS_BY_ID.get(request.get("model"))
+        if model is None or not model.get("warm"):
+            raise BadRequest("The helper doesn't run that model")
+        text = request.get("text")
+        if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT:
+            raise BadRequest("Enter up to %d characters of text" % MAX_TEXT)
+        options = normalize_options(model, request.get("options") or {})
+        keep = request.get("keepAudio", True) is not False
+        run_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
+        payload = {"op": "synthesize", "model": model["id"], "options": options, "chunks": [text]}
+        fresh = request.get("fresh") is True   # unload first, so this request measures the load
+        if keep:
+            (RUNS / run_id).mkdir(parents=True)
+            payload["output"] = str(RUNS / run_id / ("%s.wav" % model["id"]))
+        with self.lock:
+            self.current = self.helper
+            self.current_run = run_id
+            started = time.monotonic()
+            try:
+                if fresh:
+                    self.helper.request({"op": "unload"}, RUN_TIMEOUT)
+                response = self.helper.request(payload, RUN_TIMEOUT)
+            except HelperError as error:
+                response = {"ok": False, "error": str(error)}
+            finally:
+                self.current = None
+                self.current_run = None
+            wall = time.monotonic() - started
+        if not response.get("ok"):
+            return {"ok": False, "model": model["id"], "error": response.get("error", "The helper failed"), "wall": round(wall, 3)}
+        chunks = response.get("chunks", [])
+        synthesis = sum(c.get("synthSeconds", 0) for c in chunks)
+        audio = sum(c.get("audioSeconds", 0) for c in chunks)
+        return {
+            "ok": True, "model": model["id"], "run": run_id if keep else None,
+            "audio": "/runs/%s/%s.wav" % (run_id, model["id"]) if keep else None,
+            "wall": round(wall, 3),
+            "peakMemory": response.get("peakFootprintBytes"),
+            "timings": {"load": response.get("loadSeconds"), "synthesis": synthesis, "audio": audio,
+                        "rtfx": audio / synthesis if synthesis else None},
+            "chunks": chunks,
+        }
+
     def delete(self, run_ids):
         """Deletes the given runs' folders, or every run when run_ids is None."""
         if run_ids is None:
@@ -141,9 +189,12 @@ class Workbench:
         return {"deleted": deleted}
 
     def cancel(self):
-        process = self.current
-        if process and process.poll() is None:
-            process.terminate()
+        current = self.current
+        if isinstance(current, WarmHelper):
+            current.stop()   # the next warm request starts and loads afresh
+            return True
+        if current and current.poll() is None:
+            current.terminate()
             return True
         return False
 
@@ -183,6 +234,7 @@ def make_handler(workbench):
             if path == "/api/config":
                 return self._json({"models": MODELS, "status": workbench.status(), "maxText": MAX_TEXT,
                                    "engines": {name: r.status() for name, r in workbench.runners.items()},
+                                   "helper": workbench.helper.status(),
                                    "benchmarkSuite": BENCHMARK_SUITE})
             page = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
             if STATIC_NAME.match(page) and (WEB / page).is_file():
@@ -202,6 +254,8 @@ def make_handler(workbench):
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if path == "/api/synthesize":
                     return self._json(workbench.synthesize(body))
+                if path == "/api/warm":
+                    return self._json(workbench.warm(body))
                 if path == "/api/delete":
                     return self._json(workbench.delete(body.get("runs")))
                 if path == "/api/clear":
@@ -244,11 +298,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cli", default=os.environ.get("FLUIDAUDIO_CLI") or shutil.which("fluidaudiocli") or str(DEFAULT_CLI),
                         help="path to fluidaudiocli (default: setup.sh's build)")
+    parser.add_argument("--helper", default=os.environ.get("TTS_HELPER"),
+                        help="path to the warm helper (default: setup.sh's build)")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
 
     RUNS.mkdir(exist_ok=True)
-    workbench = Workbench([FluidAudioRunner(args.cli), MlxAudioRunner()])
+    workbench = Workbench([FluidAudioRunner(args.cli), MlxAudioRunner()], WarmHelper(args.helper))
     status = workbench.status()
     if not status["ready"]:
         print("fluidaudiocli not found at %s. Run Tools/tts-workbench/setup.sh or pass --cli." % args.cli)
@@ -260,6 +316,7 @@ def main():
         pass
     finally:
         workbench.cancel()
+        workbench.helper.stop()
 
 
 if __name__ == "__main__":

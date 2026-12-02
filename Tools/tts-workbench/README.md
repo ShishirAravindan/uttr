@@ -24,6 +24,11 @@ uv run Tools/tts-workbench/server.py    # http://127.0.0.1:8765
 project setup, and `Tools/tts-workbench/server.py` runs it through uv directly.
 `python3 Tools/tts-workbench/server.py` works too.
 
+`setup.sh` also builds the warm helper (`helper/`, a small Swift program
+that keeps one FluidAudio model loaded and answers JSON requests on stdin)
+against the same checkout. It needs macOS 15; without it, the workbench runs
+and Benchmark offers only cold runs. The helper's log goes to `helper.log`.
+
 `setup.sh <tag>` builds another FluidAudio release. To use a CLI you built
 elsewhere, pass `--cli /path/to/fluidaudiocli` or set `FLUIDAUDIO_CLI`. The
 server uses only the Python standard library and listens on 127.0.0.1 only.

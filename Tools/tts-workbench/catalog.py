@@ -183,15 +183,16 @@ class BadRequest(Exception):
     pass
 
 
-def build_args(model, raw_options):
-    """Turns validated options into CLI flags; anything not in the catalog is ignored."""
-    args = []
+def normalize_options(model, raw_options):
+    """Validates options against the catalog and returns {flag: value}; unknown
+    flags are dropped and blank values left out."""
+    values = {}
     for option in model["options"]:
         value = raw_options.get(option["flag"], option.get("default"))
         kind = option["type"]
         if kind == "flag":
             if value is True:
-                args.append(option["flag"])
+                values[option["flag"]] = True
             continue
         if value is None or value == "":
             continue
@@ -214,13 +215,24 @@ def build_args(model, raw_options):
         elif kind == "text":
             if not isinstance(value, str) or not SAFE_TEXT_OPTION.match(value):
                 raise BadRequest("%s may only use letters, digits, '.', '_' and '-'" % option["label"])
-        args += [option["flag"], str(value)]
+        values[option["flag"]] = value
+    return values
+
+
+def build_args(model, raw_options):
+    """Turns validated options into command-line flags."""
+    args = []
+    for flag, value in normalize_options(model, raw_options).items():
+        args += [flag] if value is True else [flag, str(value)]
     return args
 
 
-# Models whose engine is measured honestly by the benchmark runner.
+# Models whose engine is measured honestly by the benchmark runner, and the
+# ones the warm helper can keep loaded.
+WARM_MODELS = {"kokoro-ane", "supertonic3", "chatterbox-nano"}
 for _model in MODELS:
     _model["benchmark"] = _model["engine"] == "fluidaudio"
+    _model["warm"] = _model["id"] in WARM_MODELS
 
 # Fixed texts for the Benchmark tab. Change the id whenever a text changes, so
 # saved reports never compare different inputs under the same name.

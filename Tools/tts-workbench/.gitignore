@@ -3,3 +3,5 @@ runs/
 __pycache__/
 reports/
 listening/
+helper/.build/
+helper.log
