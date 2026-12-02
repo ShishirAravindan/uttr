@@ -221,3 +221,6 @@ ol.chunk-list li { margin: 2px 0; }
 table.latency th.group { text-align: center; color: var(--muted); font-weight: 500; font-size: 12px; border-bottom: none; padding-bottom: 0; }
 table.latency td:first-child { white-space: normal; min-width: 170px; max-width: 280px; }
 tr.timeline-row td:first-child { max-width: none; }
+.board-kinds { margin-left: 12px; }
+.board-kinds [role=tab] { padding: 3px 10px; font-size: 13px; }
+.latency-group .batch-actions { margin-left: auto; }

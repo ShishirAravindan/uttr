@@ -140,6 +140,11 @@ stitched audio plays from its row, so seams can be heard, and "Timeline and
 chunks" draws a typical run's synthesis and playback lanes with stalls in red,
 plus every chunk's text and timings.
 
+The crossed-swords icon on a model's results runs a blind head-to-head on
+the strategies' stitched audio, so seams are judged without knowing which
+strategy made them. Those sessions feed a separate Chunking leaderboard (the
+trophy icon here, or the Chunking tab of the leaderboard), apart from voices.
+
 What the replay leaves out: reading the selection, which uttr does first;
 synthesis competing with playback for the CPU; and the FluidAudio version,
 which is the workbench's (0.18.5), not uttr's (0.14.3). Chatterbox Turbo and

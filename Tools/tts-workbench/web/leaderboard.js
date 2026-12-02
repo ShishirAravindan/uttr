@@ -33,16 +33,26 @@ export function standings(sessions) {
     .sort((x, y) => y.rating - x.rating);
 }
 
-export async function openLeaderboard() {
+const KINDS = { voices: "Voices", chunking: "Chunking" };
+
+export async function openLeaderboard(initialKind = "voices") {
+  let kind = KINDS[initialKind] ? initialKind : "voices";
   const dialog = el("dialog", { class: "blind leaderboard", "aria-labelledby": "board-title" });
   document.body.append(dialog);
   dialog.addEventListener("close", () => dialog.remove());
   let sessionsOpen = false;   // keep the session list open across re-renders
 
+  let all = [];
   async function load() {
-    let sessions = [];
-    try { sessions = await (await fetch("/api/listening")).json(); } catch {}
-    render(sessions);
+    try { all = await (await fetch("/api/listening")).json(); } catch { all = []; }
+    render(all.filter((s) => (s.kind || "voices") === kind));
+  }
+
+  async function removeKind() {
+    const sessions = all.filter((s) => (s.kind || "voices") === kind);
+    if (!confirm(`Delete all ${sessions.length} ${KINDS[kind].toLowerCase()} sessions and reset this leaderboard?`)) return;
+    for (const s of sessions) { try { await post("/api/listening/delete", { id: s.id }); } catch {} }
+    load();
   }
 
   async function remove(body, question) {
@@ -57,12 +67,18 @@ export async function openLeaderboard() {
       el("h2", { id: "board-title" }, icon("trophy"), " Leaderboard"),
       el("span", { class: "muted", text: `${sessions.length} session${sessions.length === 1 ? "" : "s"} · ${rows.reduce((n, r) => n + r.matches, 0) / 2} matches` }),
       iconButton("cancel", "Close (Esc)", () => dialog.close()));
+    const switcher = el("div", { class: "tabs board-kinds", role: "tablist", "aria-label": "Leaderboard" },
+      ...Object.entries(KINDS).map(([id, label]) => el("button", { role: "tab", "aria-selected": String(id === kind),
+        onclick: () => { kind = id; render(all.filter((s) => (s.kind || "voices") === kind)); } }, label)));
+    head.insertBefore(switcher, head.lastChild);
     if (!rows.length) {
-      return dialog.replaceChildren(head, el("div", { class: "empty", text: "No head-to-heads yet. Run a few voices in Listen, then use the crossed-swords icon on the run." }));
+      return dialog.replaceChildren(head, el("div", { class: "empty", text: kind === "chunking"
+        ? "No chunking head-to-heads yet. Run strategies in Latency, then use the crossed-swords icon on a model."
+        : "No head-to-heads yet. Run a few voices in Listen, then use the crossed-swords icon on the run." }));
     }
     const table = el("table", { class: "board" },
       el("thead", {}, el("tr", {},
-        el("th", { class: "num", text: "#" }), el("th", { text: "Voice" }),
+        el("th", { class: "num", text: "#" }), el("th", { text: kind === "chunking" ? "Strategy" : "Voice" }),
         el("th", { class: "num" }, el("span", { "data-tip": `Elo rating, starting at ${START}. Beating a higher-rated voice gains more.`, tabindex: "0", text: "Rating" })),
         el("th", { class: "num", text: "W–L–T" }), el("th", { class: "num", text: "Win %" }),
         el("th", { class: "num", text: "Sessions" }))),
@@ -80,11 +96,13 @@ export async function openLeaderboard() {
         el("div", {}, el("div", { text: s.savedAt ? new Date(s.savedAt).toLocaleString() : s.id }),
           el("div", { class: "muted", text: `${(s.contenders || []).length} voices · “${(s.text || "").slice(0, 60)}${(s.text || "").length > 60 ? "…" : ""}”` })),
         iconButton("trash", "Delete this session from the leaderboard", () => remove({ id: s.id }, "Delete this session? Its matches leave the leaderboard.")))),
-      el("div", { class: "row" }, el("button", { onclick: () => remove({ all: true }, "Delete every session and reset the leaderboard?") },
+      el("div", { class: "row" }, el("button", { onclick: () => removeKind() },
         icon("trash"), "Reset leaderboard")));
     list.open = sessionsOpen;
     dialog.replaceChildren(head,
-      el("p", { class: "muted", text: "Voices are the same model with the same sound-changing settings. Ratings come from every blind match, across all texts." }),
+      el("p", { class: "muted", text: kind === "chunking"
+        ? "Each entry is a chunking strategy on one model, judged by how its stitched audio sounds. Ratings come from every blind match, across all texts."
+        : "Voices are the same model with the same sound-changing settings. Ratings come from every blind match, across all texts." }),
       el("div", { class: "table-wrap" }, table), list);
   }
 

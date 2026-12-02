@@ -2,7 +2,9 @@
 // playback never waits? Real warm per-chunk timings from the helper, replayed
 // through uttr's read-aloud pipeline.
 
+import { openBlind } from "./blind.js";
 import { $, el, fmt, icon, iconButton, post, store, work } from "./common.js";
+import { openLeaderboard } from "./leaderboard.js";
 
 export const LATENCY_METRICS = [
   { key: "ttfa", label: "First audio", text: "From starting synthesis to the first sound: the first chunk's synthesis time. uttr adds reading the selection on top." },
@@ -72,6 +74,7 @@ export function initLatency(config) {
     $("latency-legend-toggle").setAttribute("aria-expanded", String(!legend.hidden));
   });
   $("latency-run").addEventListener("click", run);
+  $("latency-leaderboard").addEventListener("click", () => openLeaderboard("chunking"));
   $("latency-cancel").addEventListener("click", () => {
     cancelRequested = true;
     $("latency-cancel").disabled = true;
@@ -170,6 +173,7 @@ async function run() {
   }
   $("latency-progress").textContent = cancelRequested ? "Cancelled." : "Finished.";
   running = false;
+  renderResults();   // enables the head-to-head buttons
   $("latency-cancel").disabled = true;
   work.release("latency");
 }
@@ -235,11 +239,30 @@ function renderResults() {
           el("details", {}, el("summary", { text: "Timeline and chunks" }), timeline(typical.chunks, rates[0]), chunkList(typical.chunks)))),
       ];
     }).flat();
+    const audible = rows.filter((r) => r.runs.length && r.runs[r.runs.length - 1].audio);
+    const compare = iconButton("versus", "Blind head-to-head: rank these strategies by how their stitched audio sounds", () => compareStrategies(audible));
+    compare.disabled = running || audible.length < 2;
     return el("section", { class: "latency-group" },
       el("div", { class: "batch-head" }, el("span", { class: "model-name", text: model.name }),
-        el("span", { class: "muted", text: `“${rows[0].text.text.slice(0, 80)}${rows[0].text.text.length > 80 ? "…" : ""}”` })),
+        el("span", { class: "muted", text: `“${rows[0].text.text.slice(0, 80)}${rows[0].text.text.length > 80 ? "…" : ""}”` }),
+        el("span", { class: "batch-actions" }, compare)),
       el("div", { class: "table-wrap" }, el("table", { class: "latency" }, el("thead", {}, groups, head), el("tbody", {}, ...body))));
   }));
+}
+
+function compareStrategies(rows) {
+  currentAudio?.pause();
+  openBlind({
+    kind: "chunking",
+    text: rows[0].text.text,
+    applyPlayback: (audio) => { audio.playbackRate = 1; },
+    openLeaderboard,
+    contenders: rows.map((row) => {
+      const last = row.runs[row.runs.length - 1];
+      return { audio: last.audio, run: last.run, model: row.model.id, modelName: row.strategy.label, label: row.model.name,
+        describe: row.strategy.detail, options: { chunking: row.strategy.id }, identity: `chunking ${row.model.id} ${row.strategy.id}` };
+    }),
+  });
 }
 
 let currentAudio = null;

@@ -439,7 +439,7 @@ function setUpActions() {
     $("cancel").disabled = true;
     post("/api/cancel").catch(() => {});
   });
-  $("leaderboard").addEventListener("click", openLeaderboard);
+  $("leaderboard").addEventListener("click", () => openLeaderboard("voices"));
   $("stop").addEventListener("click", () => { sequence = null; audios().forEach((a) => a.pause()); });
   $("play-all").addEventListener("click", async () => {
     const batch = batches[0];
