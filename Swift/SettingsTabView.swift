@@ -13,6 +13,7 @@ struct SettingsTabView: View {
     @State private var cleanupLoading = false
     @State private var cleanupRefreshID = 0
     @State private var cleanupDiscoveryTask: Task<Void, Never>?
+    @State private var settingsFileOpenFailed = false
     @State private var removingModel: ExpressiveSpeechModel?
     @State private var showRemoveModel = false
     @StateObject private var audioDevices = AudioDeviceManager()
@@ -32,6 +33,7 @@ struct SettingsTabView: View {
                     readAloudSection
                     historySection
                     cleanupSection
+                    developerModeSection
                     aboutSection
                 }
                 .padding(.top, 24)
@@ -435,6 +437,25 @@ struct SettingsTabView: View {
             SettingsCard(scheme: scheme) {
                 HistoryLimitRow(current: settings.historyMaxEntries, scheme: scheme) {
                     settings.updateHistoryMaxEntries($0)
+                }
+            }
+        }
+    }
+
+    private var developerModeSection: some View {
+        SectionBlock(label: "Developer Mode") {
+            SettingsCard(scheme: scheme) {
+                SettingRow(label: settings.configFileURL.lastPathComponent, scheme: scheme) {
+                    Button("Open") {
+                        let url = settings.configFileURL
+                        let exists = FileManager.default.fileExists(atPath: url.path)
+                        settingsFileOpenFailed = !exists || !NSWorkspace.shared.open(url)
+                    }
+                    .help(settings.configFileURL.path)
+                    .accessibilityLabel("Open settings.yaml")
+                    .alert("Couldn’t open settings.yaml", isPresented: $settingsFileOpenFailed) {
+                        Button("OK", role: .cancel) {}
+                    }
                 }
             }
         }

@@ -6,9 +6,9 @@ uttr uses a YAML configuration file stored at:
 ~/Library/Application Support/uttr/settings.yaml
 ```
 
-Edit settings via the app's Settings UI or by editing the YAML directly.
-Quit the app before editing the file, then relaunch to load it. The app does not
-watch the YAML for external changes. Debug and Release share this file.
+To open the YAML in your editor, go to Settings → Developer Mode and click
+**Open** next to `settings.yaml`. Quit uttr before editing the file, then relaunch
+to load the changes. Debug and Release share this file.
 
 ## Settings Reference
 
