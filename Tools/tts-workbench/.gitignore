@@ -1,2 +1,3 @@
 .fluidaudio/
 runs/
+__pycache__/

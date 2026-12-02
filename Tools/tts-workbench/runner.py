@@ -1,0 +1,93 @@
+"""Runs one synthesis as a separate process and reads back what it reports.
+
+A runner knows how to invoke one engine's command-line tool and how to turn its
+output into timings. The server owns run folders, locking and cancellation.
+"""
+
+import json
+import os
+import re
+import sys
+import threading
+import wave
+from pathlib import Path
+
+
+class FluidAudioRunner:
+    """`fluidaudiocli tts`, built by setup.sh or supplied with --cli."""
+
+    engine = "fluidaudio"
+    # Release builds of the CLI log timings to the unified log only, so read the
+    # JSON that --metrics writes instead of parsing console output.
+    METRIC_KEYS = {"load": "model_load_time_s", "synthesis": "inference_time_s", "audio": "audio_duration_s",
+                   "rtfx": "realtime_speed", "total": "total_time_s", "wer": "wer"}
+
+    def __init__(self, cli):
+        self.cli = cli
+
+    def status(self):
+        path = Path(self.cli)
+        ready = path.is_file() and os.access(str(path), os.X_OK)
+        return {"cli": str(path), "ready": ready,
+                "problem": None if ready else "fluidaudiocli not found at %s; run setup.sh or pass --cli" % self.cli}
+
+    def command(self, model, text, flags, out_dir):
+        """Returns the command and the WAV it writes."""
+        wav = out_dir / ("%s.wav" % model["id"])
+        # Kokoro and PocketTTS also transcribe their output when --metrics is set,
+        # which adds to wall time but not to the load and synthesis timings.
+        command = [self.cli, "tts", "--backend", model["id"], "--text", text, "--output", str(wav)] + flags
+        command += ["--metrics", str(out_dir / "metrics.json")]
+        return command, wav
+
+    def parse(self, out_dir, output, wav):
+        """Returns (timings, raw metrics) for a finished run."""
+        metrics = None
+        path = out_dir / "metrics.json"
+        if path.is_file():
+            try:
+                metrics = json.loads(path.read_text())
+            except ValueError:
+                metrics = None
+        timings = {}
+        for name, key in self.METRIC_KEYS.items():
+            value = (metrics or {}).get(key)
+            if isinstance(value, (int, float)):
+                timings[name] = float(value)
+        if "audio" not in timings:
+            timings["audio"] = wav_seconds(wav)
+        return timings, metrics
+
+
+def wait_with_usage(process, timeout):
+    """Collects output and reaps the process with wait4, which reports that
+    process's own peak resident memory (RUSAGE_CHILDREN only keeps a running
+    maximum across every child)."""
+    chunks = []
+    reader = threading.Thread(target=lambda: chunks.append(process.stdout.read()), daemon=True)
+    reader.start()
+    timed_out = []
+    timer = threading.Timer(timeout, lambda: (timed_out.append(True), process.kill()))
+    timer.start()
+    try:
+        _, status, usage = os.wait4(process.pid, 0)
+    finally:
+        timer.cancel()
+    process.returncode = os.waitstatus_to_exitcode(status) if hasattr(os, "waitstatus_to_exitcode") else (
+        -os.WTERMSIG(status) if os.WIFSIGNALED(status) else os.WEXITSTATUS(status))
+    reader.join(5)
+    # ru_maxrss is bytes on macOS and kilobytes on Linux.
+    peak = usage.ru_maxrss if sys.platform == "darwin" else usage.ru_maxrss * 1024
+    return "".join(chunks), peak, bool(timed_out)
+
+
+def wav_seconds(path):
+    try:
+        with wave.open(str(path), "rb") as audio:
+            return audio.getnframes() / float(audio.getframerate())
+    except (OSError, wave.Error, ZeroDivisionError):
+        return None
+
+
+def quote(part):
+    return part if re.match(r"^[A-Za-z0-9_./:=\-]+$", part) else "'" + part.replace("'", "'\\''") + "'"
