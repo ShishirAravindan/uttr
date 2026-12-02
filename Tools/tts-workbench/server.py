@@ -28,6 +28,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from catalog import BENCHMARK_SUITE, MODELS, MODELS_BY_ID, BadRequest, build_args
+from listening import ListeningStore
 from reports import ReportStore, environment
 from storage import delete_download, list_downloads
 from runner import FluidAudioRunner, MlxAudioRunner, quote, wait_with_usage
@@ -36,6 +37,7 @@ HERE = Path(__file__).resolve().parent
 RUNS = HERE / "runs"
 WEB = HERE / "web"
 REPORTS = HERE / "reports"
+LISTENING = HERE / "listening"
 DEFAULT_CLI = HERE / ".fluidaudio" / "FluidAudio" / ".build" / "release" / "fluidaudiocli"
 MAX_TEXT = 5000
 # The first run of a model downloads and compiles it, which can take minutes.
@@ -51,6 +53,7 @@ class Workbench:
         self.current = None
         self.current_run = None
         self.reports = ReportStore(REPORTS)
+        self.listening = ListeningStore(LISTENING)
         self._environment = None
 
     def environment(self):
@@ -162,6 +165,8 @@ def make_handler(workbench):
         def do_GET(self):
             path = self.path.split("?", 1)[0]
             try:
+                if path == "/api/listening":
+                    return self._json(workbench.listening.list())
                 if path == "/api/storage":
                     return self._json(list_downloads())
                 if path == "/api/environment":
@@ -203,6 +208,10 @@ def make_handler(workbench):
                     return self._json(workbench.delete(None))
                 if path == "/api/reports":
                     return self._json(workbench.reports.save(body.get("report"), workbench.environment()))
+                if path == "/api/listening":
+                    return self._json(workbench.listening.save(body.get("session")))
+                if path == "/api/listening/delete":
+                    return self._json(workbench.listening.delete(body.get("id"), everything=body.get("all") is True))
                 if path == "/api/storage/delete":
                     if workbench.current is not None:
                         raise BadRequest("Wait for the current run to finish before deleting a model")

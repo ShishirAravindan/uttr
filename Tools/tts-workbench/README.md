@@ -48,6 +48,13 @@ server uses only the Python standard library and listens on 127.0.0.1 only.
   Each result can be run again, downloaded, or removed; removing a result or a
   run deletes its folder under `runs/`. Clear deletes every folder in `runs/`,
   including earlier sessions, after a confirmation.
+- **Blind head-to-head:** the crossed-swords icon on a finished run ranks its
+  results by ear without showing what they are. Each result gets a random stage
+  name, and you pick the better of two at a time; a merge sort keeps it to about
+  n·log2(n) matches, and sides are shuffled each match. Keys: `A` / `L` play the
+  left / right clip, `Space` plays both, `←` / `→` pick a winner, `↓` calls it
+  too close, `U` undoes, `Esc` leaves. The reveal shows the ranking with real
+  names, and the session is saved in `listening/` (ignored).
 - **Timing:** each card shows one number, how long the whole run took. It
   includes starting the process and loading the model, so it is a feel for
   speed, not a measurement.

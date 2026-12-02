@@ -1,5 +1,6 @@
 // Listen: try any text on any voice and compare by ear.
 
+import { openBlind } from "./blind.js";
 import { $, el, fmt, fmtBytes, icon, iconButton, post, store, work } from "./common.js";
 
 const PRESETS = {
@@ -316,18 +317,48 @@ function renderResult(job) {
       iconButton("trash", "Remove this result and delete its audio", () => removeJob(job))));
   }
   job.card.replaceChildren(...children);
+  updateCompare(job.batch);
 }
 function newBatch(text) {
   const batch = { text, time: new Date(), cards: el("div", { class: "cards" }), jobs: [] };
+  batch.compare = iconButton("versus", "Blind head-to-head: rank this run by ear without seeing names", () => startBlind(batch));
+  batch.compare.disabled = true;
   const head = el("div", { class: "batch-head" },
     el("span", { class: "batch-text", text: `${batch.time.toLocaleTimeString()} — “${text.slice(0, 140)}${text.length > 140 ? "…" : ""}”` }),
-    iconButton("trash", "Remove this run and delete its audio", () => removeBatch(batch)));
+    el("span", { class: "batch-actions" }, batch.compare,
+      iconButton("trash", "Remove this run and delete its audio", () => removeBatch(batch))));
   batch.node = el("div", { class: "batch" }, head, batch.cards);
   const results = $("results");
   if (!batches.length) results.replaceChildren();
   results.prepend(batch.node);
   batches.unshift(batch);
   return batch;
+}
+// Settings that change the sound identify a contender across sessions.
+export function identity(modelId, options) {
+  const kept = Object.keys(options).sort().filter((k) => options[k] !== null && options[k] !== "" && options[k] !== false)
+    .map((k) => `${k}=${options[k]}`);
+  return [modelId, ...kept].join(" ");
+}
+function comparable(batch) { return batch.jobs.filter((job) => job.state === "done" && job.result?.audio); }
+function updateCompare(batch) {
+  const ready = comparable(batch).length >= 2 && !batch.jobs.some(isBusy);
+  batch.compare.disabled = !ready;
+}
+function startBlind(batch) {
+  const jobs = comparable(batch);
+  if (jobs.length < 2) return ($("error").textContent = "A head-to-head needs at least two finished results.");
+  audios().forEach((a) => a.pause());
+  openBlind({
+    text: batch.text,
+    applyPlayback,
+    contenders: jobs.map((job) => {
+      const model = MODELS.find((m) => m.id === job.model);
+      return { audio: job.result.audio, run: job.result.run, model: job.model, modelName: model.name, label: job.label,
+        describe: describe(model, job.options), options: job.options, identity: identity(job.model, job.options) };
+    }),
+    onSaved: () => document.dispatchEvent(new CustomEvent("listening-saved")),
+  });
 }
 function isBusy(job) { return job.state === "queued" || job.state === "running"; }
 function showEmptyIfNeeded() {
@@ -352,6 +383,7 @@ function removeJob(job) {
   deleteRuns([job.result?.run]);
   batch.jobs.splice(batch.jobs.indexOf(job), 1);
   if (!batch.jobs.length) removeBatch(batch);
+  else updateCompare(batch);
 }
 async function runJobs(specs, batch) {
   if (running || !work.claim("listen")) return;
