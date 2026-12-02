@@ -83,6 +83,7 @@ class ReportStore:
                 "models": sorted({(r.get("model") or {}).get("name") for r in rows} - {None}),
                 "texts": len({(r.get("text") or {}).get("id") for r in rows}),
                 "repeats": (report.get("procedure") or {}).get("repeats"),
+                "runner": (report.get("procedure") or {}).get("runner", "cold"),
             })
         return summaries
 

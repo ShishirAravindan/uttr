@@ -75,9 +75,17 @@ on hover or focus.
 ## Benchmark
 
 Pick texts from the fixed suite (`read-aloud-v1`: a short sentence, a
-paragraph, a long passage), models, and a repeat count. Each model runs at its
-default settings; a warm-up run per model and text is discarded unless
-unticked. Samples keep no audio.
+paragraph, a long passage), models, a runner, and a repeat count. Each model
+runs at its default settings; a warm-up run per model and text is discarded
+unless unticked. Samples keep no audio.
+
+- **Cold** runs each sample as a fresh CLI process, so every sample pays
+  process start and model load. All FluidAudio models can run cold.
+- **Warm** sends samples to the helper, which loads a model once per model and
+  text (reported as Load, even when the load falls on the warm-up) and reuses
+  it, as uttr does. Synth is then what a read in uttr costs, and Memory is the
+  helper's footprint while synthesizing. Warm covers Kokoro, Supertonic-3 and
+  Chatterbox Nano.
 
 The table has one row per model and text, sortable by any column, with the
 median and, below it, the range across samples. Memory is the highest peak
@@ -93,10 +101,8 @@ How the numbers are produced:
 
 - Release builds of the CLI send their timing logs to the macOS unified log,
   so the server always passes `--metrics` and reads the JSON it writes.
-- Each sample is a fresh CLI process, so **Load** is paid every time. uttr keeps
-  a loaded voice, so **Synth** is the closest number to a read in uttr, though
-  a fresh process's first inference can include one-time setup. Warm timings
-  need a persistent helper that keeps models loaded.
+- In cold runs, **Load** is paid every sample and a fresh process's first
+  inference can include one-time setup; prefer warm runs for Synth.
 - For Kokoro and PocketTTS, `--metrics` also transcribes the output with
   Parakeet to report WER; that adds to Wall and Memory but not to Load or Synth.
 - **Memory** is the CLI process's peak resident memory, read when it exits.

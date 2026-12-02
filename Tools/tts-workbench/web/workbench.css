@@ -189,3 +189,7 @@ details.sessions summary { color: var(--text); font-weight: 600; }
 .report [aria-label^="Delete this session"] { flex: none; }
 details.sessions summary::before { content: "▸"; color: var(--muted); width: 12px; }
 details.sessions[open] summary::before { content: "▾"; }
+fieldset.runner { border: none; padding: 0; margin: 0 0 6px; display: grid; gap: 4px; }
+fieldset.runner legend { padding: 0; margin-bottom: 4px; }
+.bench-model.unavailable { color: var(--muted); }
+.bench-model .muted { margin-left: 6px; }

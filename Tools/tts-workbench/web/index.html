@@ -95,11 +95,17 @@
 
     <section class="panel">
       <h2>Procedure</h2>
+      <fieldset class="runner" id="bench-runner">
+        <legend class="muted">Runner</legend>
+        <label><input type="radio" name="bench-runner" value="cold" checked> Cold: a fresh CLI process per sample</label>
+        <label><input type="radio" name="bench-runner" value="warm"> Warm: the helper keeps the model loaded, as uttr does</label>
+        <p class="muted" id="bench-runner-note"></p>
+      </fieldset>
       <div class="row">
         <label>Repeats <input type="number" id="bench-repeats" min="1" max="10" value="3"></label>
         <label><input type="checkbox" id="bench-warmup" checked> Discard a warm-up run first</label>
       </div>
-      <p class="muted">Every model runs at its default settings, one sample at a time. Each sample is a separate CLI process, so it includes starting up and loading the model. Timings with the model already loaded, as in uttr, need the persistent helper.</p>
+      <p class="muted" id="bench-procedure-note"></p>
     </section>
 
     <section class="panel">

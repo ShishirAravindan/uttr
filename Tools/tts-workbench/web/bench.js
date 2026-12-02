@@ -3,16 +3,23 @@
 import { $, el, fmt, fmtBytes, icon, iconButton, post, store, work } from "./common.js";
 
 export const METRICS = [
-  { key: "load", label: "Load", icon: "load", text: "Loading and compiling the model inside the CLI process. uttr pays this once per voice, not per read." },
-  { key: "synthesis", label: "Synth", icon: "synth", text: "Generating the whole text with the model loaded. The closest number here to a read in uttr, though the first inference in a fresh process can include one-time setup." },
+  { key: "load", label: "Load", icon: "load", text: "Loading and compiling the model. uttr pays this once per voice, not per read. Warm runs measure it once per model and text." },
+  { key: "synthesis", label: "Synth", icon: "synth", text: "Generating the whole text with the model loaded. Warm runs measure exactly what a read in uttr costs; in a cold run the first inference can include one-time setup." },
   { key: "rtfx", label: "RTFx", icon: "rtfx", text: "Real-time factor: audio length ÷ synthesis time. 10× means 10 s of speech in 1 s. Below 1× can't keep up with playback." },
   { key: "audio", label: "Audio", icon: "audio", text: "Length of the generated audio." },
-  { key: "wall", label: "Wall", icon: "wall", text: "The whole CLI run: process start, load, synthesis, and for Kokoro and PocketTTS a Parakeet check." },
-  { key: "memory", label: "Memory", icon: "memory", text: "Highest peak memory across samples. Includes the Parakeet check for Kokoro and PocketTTS; Neural Engine buffers may not be fully counted." },
-  { key: "wer", label: "WER", icon: "wer", text: "Word error rate when Parakeet transcribes the output: a rough intelligibility check (Kokoro and PocketTTS only)." },
+  { key: "wall", label: "Wall", icon: "wall", text: "Cold: the whole CLI run, including process start, load and, for Kokoro and PocketTTS, a Parakeet check. Warm: the request round trip." },
+  { key: "memory", label: "Memory", icon: "memory", text: "Highest peak across samples. Cold: the CLI process's peak, including the Parakeet check for Kokoro and PocketTTS. Warm: the helper's footprint while synthesizing with the model loaded." },
+  { key: "wer", label: "WER", icon: "wer", text: "Word error rate when Parakeet transcribes the output: a rough intelligibility check (cold runs of Kokoro and PocketTTS only)." },
 ];
 
+const PROCEDURE_NOTES = {
+  cold: "Every model runs at its default settings, one sample at a time. Each sample is a separate CLI process, so it includes starting up and loading the model.",
+  warm: "Every model runs at its default settings. The helper loads each model once per text (reported as Load), then every sample reuses it, as uttr does.",
+};
+
 let MODELS = [];
+let runner = store.get("bench.runner", "cold");
+let helperStatus = { ready: false };
 let SUITE = { id: "", texts: [] };
 const selectedModels = new Set(store.get("bench.models", ["kokoro-ane", "chatterbox-nano", "pocket", "supertonic3"]));
 const selectedTexts = new Set(store.get("bench.texts", ["short", "paragraph"]));
@@ -25,6 +32,8 @@ let liveEnvironment = null;
 export function initBenchmark(config) {
   MODELS = config.models.filter((m) => m.benchmark);
   SUITE = config.benchmarkSuite;
+  helperStatus = config.helper || { ready: false };
+  setUpRunner();
   $("bench-suite").textContent = `Suite ${SUITE.id}. Texts are fixed so results stay comparable.`;
   renderTexts();
   renderModels();
@@ -54,6 +63,29 @@ export function initBenchmark(config) {
   refreshReports();
 }
 
+function setUpRunner() {
+  if (!helperStatus.ready && runner === "warm") runner = "cold";
+  for (const radio of document.querySelectorAll('input[name="bench-runner"]')) {
+    radio.checked = radio.value === runner;
+    if (radio.value === "warm") radio.disabled = !helperStatus.ready;
+    radio.addEventListener("change", () => {
+      runner = radio.value;
+      store.set("bench.runner", runner);
+      renderModels();
+      updateRunnerNotes();
+      updateCount();
+    });
+  }
+  updateRunnerNotes();
+}
+
+function updateRunnerNotes() {
+  $("bench-runner-note").textContent = helperStatus.ready ? "Warm runs Kokoro, Supertonic-3 and Chatterbox Nano." : helperStatus.problem || "";
+  $("bench-procedure-note").textContent = PROCEDURE_NOTES[runner];
+}
+
+function runnable(model) { return runner === "cold" || model.warm; }
+
 function clampRepeats() {
   const n = Math.round(Number($("bench-repeats").value) || 1);
   return Math.min(10, Math.max(1, n));
@@ -78,24 +110,28 @@ function renderModels() {
   $("bench-models").replaceChildren(...MODELS.map((m) => {
     const box = el("input", { type: "checkbox", value: m.id });
     box.checked = selectedModels.has(m.id);
+    box.disabled = !runnable(m);
     box.addEventListener("change", () => {
       box.checked ? selectedModels.add(m.id) : selectedModels.delete(m.id);
       store.set("bench.models", [...selectedModels]);
       updateCount();
     });
-    return el("label", { class: "bench-model" }, box, m.name, m.badge ? el("span", { class: "badge", text: m.badge }) : null);
+    return el("label", { class: "bench-model" + (runnable(m) ? "" : " unavailable") }, box, m.name,
+      m.badge ? el("span", { class: "badge", text: m.badge }) : null,
+      runnable(m) ? null : el("span", { class: "muted", text: "cold only" }));
   }));
 }
 
 function plan() {
-  const models = MODELS.filter((m) => selectedModels.has(m.id));
+  const models = MODELS.filter((m) => selectedModels.has(m.id) && runnable(m));
   const texts = SUITE.texts.filter((t) => selectedTexts.has(t.id));
   const repeats = clampRepeats(), warmup = $("bench-warmup").checked;
   const steps = [];
   for (const model of models) {
     for (const text of texts) {
-      if (warmup) steps.push({ model, text, warmup: true });
-      for (let i = 1; i <= repeats; i++) steps.push({ model, text, repeat: i, repeats });
+      // A warm run starts each model and text with a fresh load, measured once.
+      if (warmup) steps.push({ model, text, warmup: true, fresh: true });
+      for (let i = 1; i <= repeats; i++) steps.push({ model, text, repeat: i, repeats, fresh: !warmup && i === 1 });
     }
   }
   return steps;
@@ -127,7 +163,7 @@ async function run() {
   renderContext();
   for (const step of steps) {
     const key = `${step.model.id}|${step.text.id}`;
-    if (!rows.has(key)) rows.set(key, { model: step.model, text: step.text, samples: [], failures: 0, expected: 0 });
+    if (!rows.has(key)) rows.set(key, { model: step.model, text: step.text, samples: [], loads: [], failures: 0, expected: 0 });
     if (!step.warmup) rows.get(key).expected += 1;
   }
   renderTable();
@@ -136,13 +172,17 @@ async function run() {
     $("bench-progress").textContent = `${i + 1} of ${steps.length}: ${step.model.name} · ${step.text.label} · `
       + (step.warmup ? "warm-up" : `sample ${step.repeat} of ${step.repeats}`);
     let result;
+    const body = { model: step.model.id, text: step.text.text, options: defaultOptions(step.model), keepAudio: false };
     try {
-      result = await post("/api/synthesize", { model: step.model.id, text: step.text.text, options: defaultOptions(step.model), keepAudio: false });
+      result = runner === "warm" ? await post("/api/warm", { ...body, fresh: step.fresh }) : await post("/api/synthesize", body);
     } catch (error) {
       result = { ok: false, error: String(error) };
     }
-    if (step.warmup || cancelRequested) continue;
+    if (cancelRequested) continue;
     const row = rows.get(`${step.model.id}|${step.text.id}`);
+    // Warm loads happen once, often on the discarded warm-up, so keep them apart.
+    if (runner === "warm" && result.ok && typeof result.timings?.load === "number") row.loads.push(result.timings.load);
+    if (step.warmup) continue;
     if (result.ok) row.samples.push(sampleFrom(result));
     else { row.failures += 1; row.lastError = result.error || (result.log || "").trim().split("\n").pop(); }
     renderTable();
@@ -171,7 +211,7 @@ function median(list) {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 function summary(row, key) {
-  const list = values(row, key);
+  const list = key === "load" && row.loads?.length ? row.loads : values(row, key);
   if (!list.length) return null;
   return { median: key === "memory" ? Math.max(...list) : median(list), min: Math.min(...list), max: Math.max(...list), n: list.length };
 }
@@ -229,11 +269,11 @@ function renderTable() {
 async function saveReport(startedAt) {
   const report = {
     suite: { id: SUITE.id },
-    procedure: { repeats: clampRepeats(), warmup: $("bench-warmup").checked, settings: "defaults" },
+    procedure: { runner, repeats: clampRepeats(), warmup: $("bench-warmup").checked, settings: "defaults" },
     startedAt, finishedAt: new Date().toISOString(),
     rows: [...rows.values()].map((r) => ({
       model: { id: r.model.id, name: r.model.name }, text: { id: r.text.id, label: r.text.label },
-      expected: r.expected, failures: r.failures, lastError: r.lastError, samples: r.samples,
+      expected: r.expected, failures: r.failures, lastError: r.lastError, samples: r.samples, loads: r.loads,
     })),
   };
   try {
@@ -255,7 +295,7 @@ async function refreshReports() {
     const models = r.models.length > 2 ? `${r.models.slice(0, 2).join(", ")} +${r.models.length - 2}` : r.models.join(", ");
     return el("div", { class: "report" + (viewing?.id === r.id ? " current" : "") },
       el("div", {}, el("div", { text: when }),
-        el("div", { class: "muted", text: `${models} · ${r.texts} text${r.texts === 1 ? "" : "s"} · ×${r.repeats ?? "?"}` })),
+        el("div", { class: "muted", text: `${models} · ${r.texts} text${r.texts === 1 ? "" : "s"} · ×${r.repeats ?? "?"} · ${r.runner}` })),
       el("div", { class: "actions" },
         iconButton("open", "Show this report", () => openReport(r.id)),
         el("a", { class: "icon-btn link", href: `/api/reports/${r.id}?download=1`, "data-tip": "Download as JSON", "aria-label": "Download as JSON" }, icon("download")),
@@ -313,7 +353,7 @@ function renderContext() {
       el("div", { class: "row spread", style: "margin-top:0" },
         el("strong", { text: `Report from ${when}` }),
         el("button", { class: "link icon-btn", onclick: () => { viewing = null; renderContext(); renderTable(); refreshReports(); } }, icon("back"), "Live results")),
-      el("div", { class: "muted", text: `Suite ${viewing.suite?.id || "?"} · ${p.repeats ?? "?"} repeats${p.warmup ? " after a warm-up" : ""} · default settings` }),
+      el("div", { class: "muted", text: `Suite ${viewing.suite?.id || "?"} · ${p.runner === "warm" ? "warm helper" : "cold CLI"} · ${p.repeats ?? "?"} repeats${p.warmup ? " after a warm-up" : ""} · default settings` }),
       viewing.environment ? environmentLine("Measured on ", viewing.environment) : null);
   } else {
     root.replaceChildren(liveEnvironment ? environmentLine("Measuring on ", liveEnvironment) : "");
