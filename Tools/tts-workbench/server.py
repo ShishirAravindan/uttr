@@ -29,6 +29,7 @@ from pathlib import Path
 
 from catalog import BENCHMARK_SUITE, MODELS, MODELS_BY_ID, BadRequest, build_args
 from reports import ReportStore, environment
+from storage import delete_download, list_downloads
 from runner import FluidAudioRunner, MlxAudioRunner, quote, wait_with_usage
 
 HERE = Path(__file__).resolve().parent
@@ -161,6 +162,8 @@ def make_handler(workbench):
         def do_GET(self):
             path = self.path.split("?", 1)[0]
             try:
+                if path == "/api/storage":
+                    return self._json(list_downloads())
                 if path == "/api/environment":
                     return self._json(workbench.environment())
                 if path == "/api/reports":
@@ -200,6 +203,10 @@ def make_handler(workbench):
                     return self._json(workbench.delete(None))
                 if path == "/api/reports":
                     return self._json(workbench.reports.save(body.get("report"), workbench.environment()))
+                if path == "/api/storage/delete":
+                    if workbench.current is not None:
+                        raise BadRequest("Wait for the current run to finish before deleting a model")
+                    return self._json(delete_download(body.get("model")))
                 if path == "/api/reports/delete":
                     return self._json(workbench.reports.delete(body.get("id")))
                 if path == "/api/cancel":

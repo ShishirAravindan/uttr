@@ -138,3 +138,8 @@ textarea.prose { min-height: 0; font-size: 12px; padding: 6px; }
 .engine-chip { font-size: 12px; }
 .engine-chip.ok { color: var(--ok); }
 .engine-chip.bad { color: var(--bad); }
+.download { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 3px 0; font-size: 13px; }
+.download [data-tip]:hover::after, .download [data-tip]:focus-visible::after { left: auto; right: 0; transform: none; }
+.download-total { margin-top: 6px; width: fit-content; }
+.download-total[data-tip]:hover::after { left: 0; transform: none; }
+code { font-size: 11px; background: var(--code); padding: 1px 4px; border-radius: 4px; }

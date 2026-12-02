@@ -1,6 +1,6 @@
 // Listen: try any text on any voice and compare by ear.
 
-import { $, el, fmt, icon, iconButton, post, store, work } from "./common.js";
+import { $, el, fmt, fmtBytes, icon, iconButton, post, store, work } from "./common.js";
 
 const PRESETS = {
   "Short sentence": "Honestly, I didn't expect the build to pass on the first try. Let's ship it before anything else breaks.",
@@ -38,6 +38,28 @@ export function initListen(config) {
   $("voices-default").addEventListener("click", () => setVoices(false));
   work.onChange((owner) => { $("generate").disabled = owner !== null; });
   renderModels();
+  refreshDownloads();
+}
+
+// ---------- downloaded voices ----------
+async function refreshDownloads() {
+  let data = { downloads: [] };
+  try { data = await (await fetch("/api/storage")).json(); } catch {}
+  const root = $("downloads");
+  if (!data.downloads.length) return root.replaceChildren(el("p", { class: "muted", text: "No mlx-audio voices downloaded yet." }));
+  const total = data.downloads.reduce((sum, d) => sum + d.bytes, 0);
+  root.replaceChildren(
+    ...data.downloads.map((d) => el("div", { class: "download" },
+      el("span", { text: d.name }),
+      el("span", { class: "muted", text: fmtBytes(d.bytes) }),
+      iconButton("trash", `Delete ${d.name}'s download`, () => deleteDownload(d)))),
+    el("div", { class: "muted download-total", "data-tip": data.cache, tabindex: "0", text: `${fmtBytes(total)} in the Hugging Face cache` }));
+}
+async function deleteDownload(download) {
+  if (!confirm(`Delete ${download.name} (${fmtBytes(download.bytes)})? It downloads again the next time you use it.`)) return;
+  const result = await post("/api/storage/delete", { model: download.model }).catch(() => ({ error: "Couldn't delete the download" }));
+  if (result.error) $("error").textContent = result.error;
+  refreshDownloads();
 }
 
 // ---------- text ----------
@@ -360,6 +382,7 @@ async function runJobs(specs, batch) {
   running = false;
   $("cancel").disabled = true;
   work.release("listen");
+  if (jobs.some((job) => MODELS.find((m) => m.id === job.model)?.engine === "mlx-audio")) refreshDownloads();
 }
 function playThrough(audio) {
   return new Promise((resolve) => {

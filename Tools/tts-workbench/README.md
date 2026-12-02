@@ -99,7 +99,10 @@ Nothing downloads until a model's first run, so that run takes longer.
 removes it. Model weights download through Hugging Face into its cache,
 `~/.cache/huggingface/hub` unless `HF_HOME` or `HF_HUB_CACHE` says otherwise.
 They are separate from the copies uttr downloads into its own Voice Models
-folder.
+folder. Listen's **Downloaded voices** panel shows each voice's size there and
+deletes it; it touches only the folders of the repos listed in the catalog, and
+codec repos a voice pulls in alongside stay until removed with the Hugging Face
+CLI.
 
 **FluidAudio** keeps TTS models in `~/.cache/fluidaudio/Models/` and ASR models
 (Parakeet, used for WER) in `~/Library/Application Support/FluidAudio/Models/`.
