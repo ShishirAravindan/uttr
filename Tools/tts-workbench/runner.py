@@ -7,6 +7,7 @@ output into timings. The server owns run folders, locking and cancellation.
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import wave
@@ -30,6 +31,19 @@ class FluidAudioRunner:
         ready = path.is_file() and os.access(str(path), os.X_OK)
         return {"cli": str(path), "ready": ready,
                 "problem": None if ready else "fluidaudiocli not found at %s; run setup.sh or pass --cli" % self.cli}
+
+    def version(self):
+        """The FluidAudio release the CLI was built from, when setup.sh built it."""
+        # The binary lives under <package>/.build/…; find the package that built it.
+        package = next((p for p in Path(self.cli).resolve().parents if (p / "Package.swift").is_file()), None)
+        if package and (package / ".git").exists():
+            try:
+                described = subprocess.run(["git", "-C", str(package), "describe", "--tags", "--always"],
+                                           capture_output=True, text=True, timeout=5).stdout.strip()
+                return described or None
+            except (OSError, subprocess.SubprocessError):
+                return None
+        return None
 
     def command(self, model, text, flags, out_dir):
         """Returns the command and the WAV it writes."""

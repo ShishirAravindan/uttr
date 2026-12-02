@@ -123,3 +123,10 @@ p.muted { margin: 8px 0 0; }
 #benchmark { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
 @media (max-width: 900px) { #benchmark { grid-template-columns: minmax(0, 1fr); } }
 #bench-results th, #bench-results td { padding: 6px 8px; }
+.context { margin: 0 2px 10px; font-size: 12px; }
+.context strong { font-size: 13px; }
+.report { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.report:first-child { border-top: none; }
+.report.current { color: var(--accent); }
+.report .actions { margin-top: 0; }
+.report [data-tip]:hover::after, .report [data-tip]:focus-visible::after { left: auto; right: 0; transform: none; }

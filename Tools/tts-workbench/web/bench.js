@@ -1,6 +1,6 @@
 // Benchmark: fixed texts, default settings, repeated samples, summarized.
 
-import { $, el, fmt, fmtBytes, icon, post, store, work } from "./common.js";
+import { $, el, fmt, fmtBytes, icon, iconButton, post, store, work } from "./common.js";
 
 export const METRICS = [
   { key: "load", label: "Load", icon: "load", text: "Loading and compiling the model inside the CLI process. uttr pays this once per voice, not per read." },
@@ -19,6 +19,8 @@ const selectedTexts = new Set(store.get("bench.texts", ["short", "paragraph"]));
 let rows = new Map();          // "model|text" -> { model, text, samples: [], failures: 0 }
 let sort = store.get("bench.sort", { key: null, dir: 1 });
 let running = false, cancelRequested = false;
+let viewing = null;            // a saved report being shown instead of the live run
+let liveEnvironment = null;
 
 export function initBenchmark(config) {
   MODELS = config.models.filter((m) => m.benchmark);
@@ -48,6 +50,8 @@ export function initBenchmark(config) {
   });
   work.onChange((owner) => { $("bench-run").disabled = owner !== null; });
   updateCount();
+  fetch("/api/environment").then((r) => r.json()).then((env) => { liveEnvironment = env; renderContext(); }).catch(() => {});
+  refreshReports();
 }
 
 function clampRepeats() {
@@ -117,7 +121,10 @@ async function run() {
   running = true; cancelRequested = false;
   $("bench-error").textContent = "";
   $("bench-cancel").disabled = false;
+  viewing = null;
   rows = new Map();
+  const startedAt = new Date().toISOString();
+  renderContext();
   for (const step of steps) {
     const key = `${step.model.id}|${step.text.id}`;
     if (!rows.has(key)) rows.set(key, { model: step.model, text: step.text, samples: [], failures: 0, expected: 0 });
@@ -140,8 +147,13 @@ async function run() {
     else { row.failures += 1; row.lastError = result.error || (result.log || "").trim().split("\n").pop(); }
     renderTable();
   }
-  $("bench-progress").textContent = cancelRequested ? "Cancelled." : `Finished ${steps.length} runs.`;
   running = false;
+  if (cancelRequested) {
+    $("bench-progress").textContent = "Cancelled. Partial results aren't saved.";
+  } else {
+    $("bench-progress").textContent = `Finished ${steps.length} runs.`;
+    await saveReport(startedAt);
+  }
   $("bench-cancel").disabled = true;
   work.release("benchmark");
 }
@@ -188,7 +200,7 @@ function cell(row, column) {
 
 function renderTable() {
   const root = $("bench-results");
-  const list = [...rows.values()];
+  const list = viewing ? viewing.rows : [...rows.values()];
   if (!list.length) return root.replaceChildren(el("div", { class: "empty", text: "Choose texts and models, then Run." }));
   const column = COLUMNS.find((c) => c.key === sort.key);
   if (column) {
@@ -211,4 +223,86 @@ function renderTable() {
   const body = list.map((row) => el("tr", { class: row.failures ? "has-failures" : "", title: row.failures ? `${row.failures} failed: ${row.lastError || "see the server log"}` : "" },
     ...COLUMNS.map((c) => cell(row, c))));
   root.replaceChildren(el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), el("tbody", {}, ...body))));
+}
+
+// ---------- reports ----------
+async function saveReport(startedAt) {
+  const report = {
+    suite: { id: SUITE.id },
+    procedure: { repeats: clampRepeats(), warmup: $("bench-warmup").checked, settings: "defaults" },
+    startedAt, finishedAt: new Date().toISOString(),
+    rows: [...rows.values()].map((r) => ({
+      model: { id: r.model.id, name: r.model.name }, text: { id: r.text.id, label: r.text.label },
+      expected: r.expected, failures: r.failures, lastError: r.lastError, samples: r.samples,
+    })),
+  };
+  try {
+    const saved = await post("/api/reports", { report });
+    if (saved.id) $("bench-progress").textContent += " Saved as a report.";
+  } catch {
+    $("bench-error").textContent = "Couldn't save the report.";
+  }
+  refreshReports();
+}
+
+async function refreshReports() {
+  let list = [];
+  try { list = await (await fetch("/api/reports")).json(); } catch {}
+  const root = $("bench-reports");
+  if (!list.length) return root.replaceChildren(el("p", { class: "muted", text: "Finished runs are saved here." }));
+  root.replaceChildren(...list.map((r) => {
+    const when = r.savedAt ? new Date(r.savedAt).toLocaleString() : r.id;
+    const models = r.models.length > 2 ? `${r.models.slice(0, 2).join(", ")} +${r.models.length - 2}` : r.models.join(", ");
+    return el("div", { class: "report" + (viewing?.id === r.id ? " current" : "") },
+      el("div", {}, el("div", { text: when }),
+        el("div", { class: "muted", text: `${models} · ${r.texts} text${r.texts === 1 ? "" : "s"} · ×${r.repeats ?? "?"}` })),
+      el("div", { class: "actions" },
+        iconButton("open", "Show this report", () => openReport(r.id)),
+        el("a", { class: "icon-btn link", href: `/api/reports/${r.id}?download=1`, "data-tip": "Download as JSON", "aria-label": "Download as JSON" }, icon("download")),
+        iconButton("trash", "Delete this report", () => deleteReport(r.id))));
+  }));
+}
+
+async function openReport(id) {
+  try {
+    const report = await (await fetch(`/api/reports/${id}`)).json();
+    if (!report.rows) throw new Error(report.error || "Unreadable report");
+    viewing = report;
+  } catch (error) {
+    $("bench-error").textContent = `Couldn't open the report: ${error.message}`;
+    return;
+  }
+  renderContext();
+  renderTable();
+  refreshReports();
+}
+
+async function deleteReport(id) {
+  if (!confirm("Delete this report?")) return;
+  try { await post("/api/reports/delete", { id }); } catch {}
+  if (viewing?.id === id) { viewing = null; renderContext(); renderTable(); }
+  refreshReports();
+}
+
+function describeEnvironment(env) {
+  if (!env) return "";
+  const parts = [env.machine, env.chip, env.memoryBytes ? `${Math.round(env.memoryBytes / 2 ** 30)} GB` : null, env.os];
+  const engines = Object.entries(env.engines || {}).map(([name, version]) => `${name} ${version || "unknown version"}`);
+  return [...parts.filter(Boolean), ...engines].join(" · ");
+}
+
+function renderContext() {
+  const root = $("bench-context");
+  if (viewing) {
+    const when = viewing.savedAt ? new Date(viewing.savedAt).toLocaleString() : viewing.id;
+    const p = viewing.procedure || {};
+    root.replaceChildren(
+      el("div", { class: "row spread", style: "margin-top:0" },
+        el("strong", { text: `Report from ${when}` }),
+        el("button", { class: "link icon-btn", onclick: () => { viewing = null; renderContext(); renderTable(); refreshReports(); } }, icon("back"), "Live results")),
+      el("div", { class: "muted", text: `Suite ${viewing.suite?.id || "?"} · ${p.repeats ?? "?"} repeats${p.warmup ? " after a warm-up" : ""} · default settings` }),
+      el("div", { class: "muted", text: describeEnvironment(viewing.environment) }));
+  } else {
+    root.replaceChildren(el("div", { class: "muted", text: liveEnvironment ? `This Mac: ${describeEnvironment(liveEnvironment)}` : "" }));
+  }
 }

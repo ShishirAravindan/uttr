@@ -28,11 +28,13 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from catalog import BENCHMARK_SUITE, MODELS, MODELS_BY_ID, BadRequest, build_args
+from reports import ReportStore, environment
 from runner import FluidAudioRunner, quote, wait_with_usage
 
 HERE = Path(__file__).resolve().parent
 RUNS = HERE / "runs"
 WEB = HERE / "web"
+REPORTS = HERE / "reports"
 DEFAULT_CLI = HERE / ".fluidaudio" / "FluidAudio" / ".build" / "release" / "fluidaudiocli"
 MAX_TEXT = 5000
 # The first run of a model downloads and compiles it, which can take minutes.
@@ -47,6 +49,13 @@ class Workbench:
         self.lock = threading.Lock()  # one synthesis at a time keeps timings comparable
         self.current = None
         self.current_run = None
+        self.reports = ReportStore(REPORTS)
+        self._environment = None
+
+    def environment(self):
+        if self._environment is None:
+            self._environment = environment(self.runners.values())
+        return self._environment
 
     def status(self):
         return self.runners["fluidaudio"].status()
@@ -151,6 +160,18 @@ def make_handler(workbench):
 
         def do_GET(self):
             path = self.path.split("?", 1)[0]
+            try:
+                if path == "/api/environment":
+                    return self._json(workbench.environment())
+                if path == "/api/reports":
+                    return self._json(workbench.reports.list())
+                if path.startswith("/api/reports/"):
+                    report_id = path[len("/api/reports/"):]
+                    report = workbench.reports.load(report_id)
+                    download = "download=1" in self.path.partition("?")[2]
+                    return self._json(report, filename=("tts-benchmark-%s.json" % report_id) if download else None)
+            except BadRequest as error:
+                return self._json({"ok": False, "error": str(error)}, HTTPStatus.NOT_FOUND)
             if path == "/api/config":
                 return self._json({"models": MODELS, "status": workbench.status(), "maxText": MAX_TEXT,
                                    "benchmarkSuite": BENCHMARK_SUITE})
@@ -176,6 +197,10 @@ def make_handler(workbench):
                     return self._json(workbench.delete(body.get("runs")))
                 if path == "/api/clear":
                     return self._json(workbench.delete(None))
+                if path == "/api/reports":
+                    return self._json(workbench.reports.save(body.get("report"), workbench.environment()))
+                if path == "/api/reports/delete":
+                    return self._json(workbench.reports.delete(body.get("id")))
                 if path == "/api/cancel":
                     return self._json({"cancelled": workbench.cancel()})
                 self.send_error(HTTPStatus.NOT_FOUND)
@@ -184,10 +209,12 @@ def make_handler(workbench):
             except ValueError:
                 self._json({"ok": False, "error": "Invalid JSON"}, HTTPStatus.BAD_REQUEST)
 
-        def _json(self, payload, status=HTTPStatus.OK):
-            data = json.dumps(payload).encode()
+        def _json(self, payload, status=HTTPStatus.OK, filename=None):
+            data = json.dumps(payload, indent=2 if filename else None).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
+            if filename:
+                self.send_header("Content-Disposition", 'attachment; filename="%s"' % filename)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()

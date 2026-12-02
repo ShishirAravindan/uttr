@@ -40,6 +40,8 @@ const ICONS = {
   wall: '<circle cx="12" cy="14" r="8"/><path d="M12 10v4l2 2M10 2h4"/>',
   memory: '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 7V4M12 7V4M17 7V4M7 17v3M12 17v3M17 17v3"/>',
   wer: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+  open: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
 };
 
 export function icon(name) {

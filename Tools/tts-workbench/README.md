@@ -60,6 +60,12 @@ The table has one row per model and text, sortable by any column, with the
 median and, below it, the range across samples. Memory is the highest peak
 across samples. The info button explains each column.
 
+A finished run is saved as a report in `reports/` (ignored), recording the
+suite, procedure, every sample, and the Mac: model, chip, memory, macOS, and
+the FluidAudio version `setup.sh` built. Reports can be reopened, downloaded as
+JSON for other tools, or deleted from the Reports panel. Cancelled runs aren't
+saved.
+
 How the numbers are produced:
 
 - Release builds of the CLI send their timing logs to the macOS unified log,
