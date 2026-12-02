@@ -284,11 +284,24 @@ async function deleteReport(id) {
   refreshReports();
 }
 
+const ENGINE_NAMES = { "fluidaudio": "FluidAudio" };
+
+// "MacBook Air (Mac14,2) · Apple M2 · 16 GB · macOS 27.2.1 · FluidAudio v0.18.5"
 function describeEnvironment(env) {
   if (!env) return "";
-  const parts = [env.machine, env.chip, env.memoryBytes ? `${Math.round(env.memoryBytes / 2 ** 30)} GB` : null, env.os];
-  const engines = Object.entries(env.engines || {}).map(([name, version]) => `${name} ${version || "unknown version"}`);
-  return [...parts.filter(Boolean), ...engines].join(" · ");
+  const machine = env.machineName ? `${env.machineName} (${env.machine})` : env.machine;
+  const os = (env.os || "").replace(/ \(.*\)$/, "");   // the build number goes in the tooltip
+  const memory = env.memoryBytes ? `${Math.round(env.memoryBytes / 2 ** 30)} GB` : null;
+  // Only engines the benchmark measures; others don't affect its numbers.
+  const engines = Object.entries(env.engines || {}).filter(([name]) => ENGINE_NAMES[name])
+    .map(([name, version]) => `${ENGINE_NAMES[name]} ${version || "(version unknown)"}`);
+  return [machine, env.chip, memory, os, ...engines].filter(Boolean).join(" · ");
+}
+
+function environmentLine(prefix, env) {
+  return el("div", { class: "muted env", tabindex: "0",
+    "data-tip": `${env.os || ""}. Saved with every report, so results from different Macs or versions aren't mistaken for each other.` },
+    el("span", { class: "env-label", text: prefix }), describeEnvironment(env));
 }
 
 function renderContext() {
@@ -301,8 +314,8 @@ function renderContext() {
         el("strong", { text: `Report from ${when}` }),
         el("button", { class: "link icon-btn", onclick: () => { viewing = null; renderContext(); renderTable(); refreshReports(); } }, icon("back"), "Live results")),
       el("div", { class: "muted", text: `Suite ${viewing.suite?.id || "?"} · ${p.repeats ?? "?"} repeats${p.warmup ? " after a warm-up" : ""} · default settings` }),
-      el("div", { class: "muted", text: describeEnvironment(viewing.environment) }));
+      viewing.environment ? environmentLine("Measured on ", viewing.environment) : null);
   } else {
-    root.replaceChildren(el("div", { class: "muted", text: liveEnvironment ? `This Mac: ${describeEnvironment(liveEnvironment)}` : "" }));
+    root.replaceChildren(liveEnvironment ? environmentLine("Measuring on ", liveEnvironment) : "");
   }
 }

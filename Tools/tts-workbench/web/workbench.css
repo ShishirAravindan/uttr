@@ -143,3 +143,6 @@ textarea.prose { min-height: 0; font-size: 12px; padding: 6px; }
 .download-total { margin-top: 6px; width: fit-content; }
 .download-total[data-tip]:hover::after { left: 0; transform: none; }
 code { font-size: 11px; background: var(--code); padding: 1px 4px; border-radius: 4px; }
+.env { width: fit-content; }
+.env-label { color: var(--text); }
+.env[data-tip]:hover::after, .env[data-tip]:focus-visible::after { left: 0; transform: none; }

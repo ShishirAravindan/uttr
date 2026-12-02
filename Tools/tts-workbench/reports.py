@@ -22,6 +22,13 @@ def _run(*command):
         return None
 
 
+def _model_name():
+    """The marketing name, such as "MacBook Air", which hw.model doesn't give."""
+    profile = _run("system_profiler", "SPHardwareDataType") or ""
+    match = re.search(r"Model Name:\s*(.+)", profile)
+    return match.group(1).strip() if match else None
+
+
 def environment(runners):
     """Describes this Mac and the engines, so reports say what they measured."""
     env = {"python": platform.python_version(), "engines": {}}
@@ -29,6 +36,7 @@ def environment(runners):
         memsize = _run("sysctl", "-n", "hw.memsize")
         env.update({
             "machine": _run("sysctl", "-n", "hw.model"),
+            "machineName": _model_name(),
             "chip": _run("sysctl", "-n", "machdep.cpu.brand_string"),
             "memoryBytes": int(memsize) if memsize and memsize.isdigit() else None,
             "os": "macOS %s (%s)" % (_run("sw_vers", "-productVersion"), _run("sw_vers", "-buildVersion")),
