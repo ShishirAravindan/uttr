@@ -27,7 +27,8 @@ from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from catalog import BENCHMARK_SUITE, MODELS, MODELS_BY_ID, BadRequest, build_args, normalize_options
+from catalog import (BENCHMARK_SUITE, CHUNKING, CHUNKING_BY_ID, MODELS, MODELS_BY_ID, BadRequest, build_args,
+                     normalize_options)
 from helper_client import HelperError, WarmHelper
 from listening import ListeningStore
 from reports import ReportStore, environment
@@ -139,6 +140,11 @@ class Workbench:
         keep = request.get("keepAudio", True) is not False
         run_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         payload = {"op": "synthesize", "model": model["id"], "options": options, "chunks": [text]}
+        chunking = request.get("chunking")
+        if chunking is not None:
+            if chunking not in CHUNKING_BY_ID:
+                raise BadRequest("Unknown chunking strategy")
+            payload = dict(payload, chunks=[], text=text, chunking=CHUNKING_BY_ID[chunking]["spec"])
         fresh = request.get("fresh") is True   # unload first, so this request measures the load
         if keep:
             (RUNS / run_id).mkdir(parents=True)
@@ -234,7 +240,7 @@ def make_handler(workbench):
             if path == "/api/config":
                 return self._json({"models": MODELS, "status": workbench.status(), "maxText": MAX_TEXT,
                                    "engines": {name: r.status() for name, r in workbench.runners.items()},
-                                   "helper": workbench.helper.status(),
+                                   "helper": workbench.helper.status(), "chunking": CHUNKING,
                                    "benchmarkSuite": BENCHMARK_SUITE})
             page = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
             if STATIC_NAME.match(page) and (WEB / page).is_file():

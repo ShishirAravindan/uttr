@@ -8,7 +8,9 @@ import Foundation
 ///   {"id": 1, "op": "ping"}
 ///   {"id": 2, "op": "synthesize", "model": "kokoro-ane", "options": {...},
 ///    "chunks": ["First sentence.", "Second one."], "output": "/path/out.wav"}
-///   {"id": 3, "op": "unload"}
+///   {"id": 3, "op": "synthesize", "model": "kokoro-ane", "options": {...},
+///    "text": "…", "chunking": {"cap": 300, "leading": [60]}}
+///   {"id": 4, "op": "unload"}
 @main
 struct Helper {
     static var loaded: (key: String, voice: Voice)?
@@ -49,9 +51,13 @@ struct Helper {
     }
 
     static func synthesize(_ request: [String: Any]) async throws -> [String: Any] {
-        guard let model = request["model"] as? String,
-              let chunks = request["chunks"] as? [String], !chunks.isEmpty else {
-            throw VoiceError.badOption("synthesize needs a model and chunks")
+        // Either explicit chunks, or text plus a chunking spec to split it with.
+        var chunks = request["chunks"] as? [String] ?? []
+        if chunks.isEmpty, let text = request["text"] as? String, let spec = request["chunking"] as? [String: Any] {
+            chunks = Chunking.split(text, spec: spec)
+        }
+        guard let model = request["model"] as? String, !chunks.isEmpty else {
+            throw VoiceError.badOption("synthesize needs a model and chunks, or text and a chunking spec")
         }
         let options = request["options"] as? Options ?? [:]
         var result: [String: Any] = [:]

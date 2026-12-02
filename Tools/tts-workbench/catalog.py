@@ -270,3 +270,23 @@ BENCHMARK_SUITE = {
         },
     ],
 }
+
+# Ways to split text for the Latency tab. The helper applies them with uttr's
+# own sentence splitter (see helper/Sources/TTSHelper/Chunking.swift).
+CHUNKING = [
+    {"id": "uttr", "label": "uttr today", "spec": {"cap": 300, "leading": []},
+     "detail": "Sentences; a sentence over 300 characters splits at a word."},
+    {"id": "first-40", "label": "Short first chunk, 40", "spec": {"cap": 300, "leading": [40]},
+     "detail": "The first chunk is cut at a clause (or word) within 40 characters, then as uttr."},
+    {"id": "first-60", "label": "Short first chunk, 60", "spec": {"cap": 300, "leading": [60]},
+     "detail": "The first chunk is cut at a clause (or word) within 60 characters, then as uttr."},
+    {"id": "first-80", "label": "Short first chunk, 80", "spec": {"cap": 300, "leading": [80]},
+     "detail": "The first chunk is cut at a clause (or word) within 80 characters, then as uttr."},
+    {"id": "ramp", "label": "Ramp 60 → 120", "spec": {"cap": 300, "leading": [60, 120]},
+     "detail": "The first chunk within 60 characters and the second within 120, then as uttr."},
+    {"id": "cap-150", "label": "Shorter cap, 150", "spec": {"cap": 150, "leading": []},
+     "detail": "As uttr, but any chunk over 150 characters splits at a word."},
+    {"id": "whole", "label": "Whole text", "spec": {"whole": True},
+     "detail": "No splitting: the whole text is synthesized before any audio plays."},
+]
+CHUNKING_BY_ID = {c["id"]: c for c in CHUNKING}
