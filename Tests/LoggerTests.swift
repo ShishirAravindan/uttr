@@ -1,7 +1,7 @@
 import Foundation
 
 @main
-struct LoggerChecks {
+struct LoggerTests {
     static func main() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -38,6 +38,6 @@ struct LoggerChecks {
         recoverable.log("recovered")
         let recovered = try String(contentsOf: recoverableFile, encoding: .utf8)
         precondition(recovered.hasSuffix("[INFO] recovered\n"))
-        print("3 logging checks passed")
+        print("3 logging tests passed")
     }
 }

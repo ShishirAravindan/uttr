@@ -3,14 +3,14 @@ import Foundation
 /// Sentence chunking and voice switching, with fake voices. Plays no audio and
 /// never reads the selection.
 @main
-struct SpeechChecks {
+struct SpeechTests {
     @MainActor
     static func main() async throws {
         checkChunks()
         await checkVoiceSwitching()
         await checkPlaybackControls()
         try checkPlaybackRateSettings()
-        print("Speech checks passed")
+        print("Speech tests passed")
     }
 
     static func checkChunks() {
@@ -30,7 +30,7 @@ struct SpeechChecks {
     }
 
     static let logger = Logger(writer: LogWriter(fileURL: FileManager.default.temporaryDirectory
-        .appendingPathComponent("uttr-speech-checks-\(UUID().uuidString).log")))
+        .appendingPathComponent("uttr-speech-tests-\(UUID().uuidString).log")))
 
     @MainActor
     static func checkVoiceSwitching() async {

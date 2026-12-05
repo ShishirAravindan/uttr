@@ -1,4 +1,4 @@
-"""Run the local cleanup checks against a disposable loopback server."""
+"""Run the local cleanup tests against a disposable loopback server."""
 import json
 import os
 import subprocess

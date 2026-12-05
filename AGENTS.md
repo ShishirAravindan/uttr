@@ -22,11 +22,12 @@ and additional interaction surfaces need an explicit product decision.
   Release identity when updating the separate Debug asset set or permission flow.
 - New Swift files need Xcode project references and target membership. Preserve
   the existing Info.plist arrangement: generated keys plus `uttr-Info.plist`.
-- Validate the changed behavior. Build verification should use Xcode or a temporary
-  derived-data directory; `build.sh` in Release replaces `/Applications/uttr.app`.
-  Builds do not establish live microphone, model inference, or paste behavior.
-- The standalone checks under `Tests/` (logger, history, cleanup, selection, speech)
-  are each compiled with `swiftc` and run in CI. There is no lifecycle XCTest
+- Validate the changed behavior. Build verification should use Xcode or
+  `Tools/build.sh` with a temporary `--derived-data` directory; only `--install`
+  replaces `/Applications/uttr.app`. Builds do not establish live microphone,
+  model inference, or paste behavior.
+- The standalone tests under `Tests/` run through `Tools/test.sh`, locally and in
+  CI; it holds the list of tests. There is no lifecycle XCTest
   target on main. Keep tests free of
   the user's history, logs, clipboard, audio, and permission grants unless a live
   check is explicitly intended.
@@ -51,8 +52,9 @@ Use conventional commits: `type(optional-scope): imperative description`. One
 commit does one thing. Tests get their own commits within the same PR. Changes to
 agent instructions need a body explaining why the guidance is useful. Do not add
 agent attribution trailers. PRs should describe the concrete behavior and relevant
-validation, with any remaining manual checks. PRs merge by rebase, so every commit
-must build on its own. Merging never releases; see [Releasing](docs/releasing.md).
+validation, with any remaining manual checks. PRs merge with a merge commit, no
+squash or rebase; keep commits small and focused. Merging never releases; see
+[Releasing](docs/releasing.md).
 
 `backlog.md` is ignored local planning material; keep it out of commits and PRs.
 Keep shared conventions here and focused reusable workflows under `.agents/skills`.

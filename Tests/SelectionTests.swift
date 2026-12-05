@@ -2,7 +2,7 @@ import Foundation
 
 /// The rules for what counts as a selection. Never posts Cmd+C or touches the clipboard.
 @main
-struct SelectionChecks {
+struct SelectionTests {
     static func main() {
         precondition(SelectionReader.isSelectedText("hello"))
         precondition(SelectionReader.isSelectedText("first line\nsecond line\n"))
@@ -13,6 +13,6 @@ struct SelectionChecks {
         precondition(!SelectionReader.isSelectedText("  \t\n"))
         precondition(!SelectionReader.isSelectedText("let x = 1\n"), "editor line copy")
         precondition(!SelectionReader.isSelectedText("let x = 1\r\n"), "editor line copy with CRLF")
-        print("Selection checks passed")
+        print("Selection tests passed")
     }
 }

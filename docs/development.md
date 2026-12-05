@@ -35,7 +35,8 @@ uttr/
 │   ├── Transcription/              # Provider protocol + implementations
 │   └── ...
 ├── docs/                           # Documentation
-├── Tests/                          # Standalone checks
+├── Tests/                          # Standalone tests
+├── Tools/                          # build.sh and test.sh
 ├── .github/workflows/              # PR build and release automation
 ├── uttr.xcodeproj/                 # Xcode project
 └── README.md
@@ -62,20 +63,40 @@ open uttr.xcodeproj
 - Press `Cmd+R` to build and run
 - Grant permissions when prompted
 
-Or use the build script:
+Or use the build script, which builds Debug by default:
 
 ```bash
-./build.sh -c Debug
+Tools/build.sh
 ```
+
+It prints one line per phase (Resolve packages, Build, Verify, and Install with
+`--install`) and writes the full `xcodebuild` output to `uttr-build.log` in the
+DerivedData folder. On failure it shows the error lines and the log's path.
+
+| Option | Use |
+|---|---|
+| `-c Release` | Build Release. The app stays in DerivedData |
+| `--install` | With `-c Release`, replace `/Applications/uttr.app` after Verify passes |
+| `--open` | Open the built app: the installed copy with `--install`, otherwise the DerivedData copy |
+| `--clean` | Clean the build folder first |
+| `-v`, `--verbose` | Stream the full `xcodebuild` output |
+| `--derived-data DIR` | DerivedData folder (`UTTR_DERIVED_DATA`). Default: Xcode's own |
+| `--version X.Y.Z` | Version to stamp (`UTTR_VERSION`). Default: the latest `vX.Y.Z` tag |
+| `--build-number N` | Build number to stamp (`UTTR_BUILD_NUMBER`). Default: the project's |
+
+A flag beats its environment variable. Verify checks the built app's version,
+build number (when set), bundle ID, and that it is `arm64`. With `GITHUB_ACTIONS`
+set, the output is verbose and uncoloured.
 
 ### Debug and Release identity
 
 Debug builds produce **uttr Debug.app** with an amber DEV badge on the wordmark icon
 (D at smaller sizes). A D beside the menu bar icon and the name in About identify
-the running build. `./build.sh -c Debug --open` opens it from the build directory.
-`build.sh` stamps both configurations with the latest `vX.Y.Z` tag, so Settings →
-About shows the version the build is based on; a build started from Xcode shows
-the project's placeholder version.
+the running build. `Tools/build.sh --open` opens it from the build directory.
+`Tools/build.sh` stamps both configurations with the latest `vX.Y.Z` tag, unless
+`--version` or `UTTR_VERSION` is set, so Settings → About shows the version the
+build is based on; a build started from Xcode shows the project's placeholder
+version.
 
 Debug uses Xcode's “Sign to Run Locally” (ad-hoc signing), including the complete
 app bundle and its Info.plist. The script enables signing for Debug; no developer
@@ -135,45 +156,35 @@ Logs appear in Xcode console. Filter by component:
 File logs are under `~/Library/Logs/uttr/` for Release and
 `~/Library/Logs/uttr Debug/` for Debug. See [Troubleshooting](troubleshooting.md).
 
-## Standalone Checks
+## Tests
 
-These checks use temporary files and do not launch the app or touch your history.
-The cleanup check runs the engine against a fake backend, with no model:
+The tests use temporary files and do not launch the app or touch your history.
+The cleanup test runs the engine against a fake backend, with no model. They need
+only `swiftc` and `python3`:
 
 ```bash
-swiftc Swift/Logger.swift Tests/LoggerChecks.swift -o /tmp/uttr-logger-checks
-/tmp/uttr-logger-checks
-swiftc Swift/Logger.swift Swift/HistoryManager.swift Tests/HistoryChecks.swift -o /tmp/uttr-history-checks
-/tmp/uttr-history-checks
-swiftc -parse-as-library Swift/Cleanup/TextCleanup.swift \
-  Tests/CleanupEngineChecks.swift -o /tmp/uttr-cleanup-checks
-/tmp/uttr-cleanup-checks
-swiftc Swift/ClipboardTransaction.swift Tests/ClipboardChecks.swift -o /tmp/uttr-clipboard-checks
-/tmp/uttr-clipboard-checks
-swiftc Swift/Logger.swift Swift/ClipboardTransaction.swift Swift/Selection/SelectionReader.swift Tests/SelectionChecks.swift -o /tmp/uttr-selection-checks
-/tmp/uttr-selection-checks
-swiftc -parse-as-library Swift/Logger.swift Swift/HistoryManager.swift Swift/ClipboardTransaction.swift Swift/Selection/SelectionReader.swift \
-  Swift/Speech/SpeechCompletion.swift Swift/Speech/SpeechEngine.swift Swift/Speech/ReadAloud.swift Swift/Speech/SpeechChunks.swift \
-  Tests/SpeechChecks.swift -o /tmp/uttr-speech-checks
-/tmp/uttr-speech-checks
-swiftc -parse-as-library Swift/Speech/SpeechCompletion.swift Swift/Speech/SpeechPipeline.swift \
-  Tests/SpeechPipelineChecks.swift -o /tmp/uttr-speech-pipeline-checks
-/tmp/uttr-speech-pipeline-checks
-
-swiftc -parse-as-library Swift/Speech/SpeechCompletion.swift Swift/Speech/SpeechPipeline.swift \
-  Swift/Speech/SpeechModels.swift Swift/Speech/TTSModelHost.swift Swift/Speech/VoiceModelFiles.swift Swift/Speech/SharedVoicePreparation.swift \
-  Tests/ExpressiveSpeechChecks.swift -o /tmp/uttr-expressive-speech-checks
-/tmp/uttr-expressive-speech-checks
-
-swiftc -parse-as-library Swift/Logger.swift Swift/Cleanup/TextCleanup.swift \
-  Swift/Speech/SpeechCompletion.swift Swift/Coordination/ActionPolicy.swift Swift/Coordination/ActionCoordinator.swift \
-  Tests/CoordinationChecks.swift -o /tmp/uttr-coordination-checks
-/tmp/uttr-coordination-checks
+Tools/test.sh                 # all tests
+Tools/test.sh --list          # their names
+Tools/test.sh speech          # one test
 ```
 
-The clipboard check uses a private named pasteboard, never the general one. The
-selection and speech checks use fake voices: they never post Cmd+C, read the
-clipboard, or play audio. The coordination check drives the action coordinator with
+Each test reports PASS or FAIL; the rest still run after a failure, and the
+script exits non-zero if any failed. CI runs the same script. To add a test, add
+its sources to the list in `Tools/test.sh`.
+
+To run the tests before every push, turn on the repository's hooks once per
+clone. This replaces any hooks in `.git/hooks`:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The pre-push hook tests your working tree and skips pushes that only delete
+branches or push tags. `git push --no-verify` skips it.
+
+The clipboard test uses a private named pasteboard, never the general one. The
+selection and speech tests use fake voices: they never post Cmd+C, read the
+clipboard, or play audio. The coordination test drives the action coordinator with
 fake capture, models, selection, speech, paste, and focus. The evaluation with the
 cleanup flow is described in [Cleanup](cleanup.md).
 
@@ -187,21 +198,19 @@ cleanup flow is described in [Cleanup](cleanup.md).
 ## Building for Distribution
 
 ```bash
-./build.sh -c Release
+Tools/build.sh -c Release --install
 ```
 
-This builds, then installs to `/Applications/uttr.app`. See [Releasing Guide](releasing.md) for the full release process.
+This builds, verifies, then replaces `/Applications/uttr.app`. See [Releasing Guide](releasing.md) for the full release process.
 
-For build verification without replacing an installed app, use Xcode or an
-isolated unsigned build:
+For build verification without touching an installed app or Xcode's DerivedData,
+build Release into a temporary folder:
 
 ```bash
-xcodebuild -project uttr.xcodeproj -scheme uttr \
-  -configuration Release -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath /tmp/uttr-docs-build CODE_SIGNING_ALLOWED=NO build
+Tools/build.sh -c Release --derived-data "$(mktemp -d)"
 ```
 
-Use a fresh temporary derived-data directory for separate verification runs.
+The app is then under that folder's `Build/Products/Release/`.
 
 ## Architecture Diagrams
 
