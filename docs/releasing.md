@@ -43,8 +43,9 @@ other branch, and refuses a version whose tag already exists.
    titled with the release name.
 
 Runs share a release concurrency group and are not cancelled by another run.
-`build.sh` stamps local builds with the latest `vX.Y.Z` tag; builds started from
-Xcode keep the project's placeholder version. There is no required `CHANGELOG.md`
+`Tools/build.sh` stamps local builds with the latest `vX.Y.Z` tag, unless
+`--version` or `UTTR_VERSION` is set; builds started from Xcode keep the
+project's placeholder version. There is no required `CHANGELOG.md`
 in this repository.
 
 ## Maintainer Review
@@ -77,17 +78,18 @@ brew upgrade --cask uttr
 
 ## Local Packaging
 
-For an isolated unsigned build, use the verification command in
-[Development](development.md#building-for-distribution). Its Release product is
-under the chosen derived-data directory's `Build/Products/Release/`.
+Build an unsigned Release into a derived-data directory of your choice. The app
+lands under its `Build/Products/Release/`, and Verify checks the stamped version:
 
 ```bash
+Tools/build.sh -c Release --derived-data /path/to/derived-data
 cd /path/to/derived-data/Build/Products/Release
 zip -r /tmp/uttr.zip uttr.app
 shasum -a 256 /tmp/uttr.zip
 ```
 
-`./build.sh -c Release` also builds locally, but replaces `/Applications/uttr.app`.
+To install a local Release build, run `Tools/build.sh -c Release --install`; only
+`--install` replaces `/Applications/uttr.app`.
 Local packaging does not publish a release or update the tap. The distributed
 app is unsigned and not notarized; follow
 [Getting Started](getting-started.md#allowing-the-app-gatekeeper) for first-launch

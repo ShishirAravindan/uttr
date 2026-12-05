@@ -32,11 +32,12 @@ git checkout -b fix/your-bug-fix
 
 - For app changes, build the affected configuration and test the changed behavior
   manually, including capture, transcription, and paste when those paths change.
-- For logger changes, run the standalone [logger checks](development.md#logger-checks).
+- For changes covered by the standalone [tests](development.md#tests), run
+  `Tools/test.sh`.
 - For documentation changes, check relative links and image references. Inspect
   diagram exports at a readable size and verify their claims against current code.
 
-PR builds run the Release build and logger checks. A successful build does not
+PR builds run the Release build and `Tools/test.sh`. A successful build does not
 establish live microphone, model inference, or paste behavior.
 
 ### 4. Commit Your Changes
