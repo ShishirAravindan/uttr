@@ -1,7 +1,7 @@
 import Foundation
 
 @main
-struct LocalCleanupChecks {
+struct LocalCleanupTests {
     @MainActor static func main() async throws {
         for url in ["http://example.com/v1", "http://127.0.0.2/v1", "file://localhost/tmp", "http://localhost@evil.test/v1", "http://localhost/v1?x=1"] {
             do { _ = try LocalCleanupClient(baseURL: url); fatalError("Accepted invalid URL: \(url)") }
@@ -19,6 +19,6 @@ struct LocalCleanupChecks {
                 fatalError("Accepted invalid response: \(model)")
             } catch { }
         }
-        print("Local cleanup checks passed")
+        print("Local cleanup tests passed")
     }
 }

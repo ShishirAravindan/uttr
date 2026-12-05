@@ -141,34 +141,34 @@ These checks use temporary files and do not launch the app or touch your history
 The cleanup check runs the engine against a fake backend, with no model:
 
 ```bash
-swiftc Swift/Logger.swift Tests/LoggerChecks.swift -o /tmp/uttr-logger-checks
-/tmp/uttr-logger-checks
-swiftc Swift/Logger.swift Swift/HistoryManager.swift Tests/HistoryChecks.swift -o /tmp/uttr-history-checks
-/tmp/uttr-history-checks
+swiftc Swift/Logger.swift Tests/LoggerTests.swift -o /tmp/uttr-logger-tests
+/tmp/uttr-logger-tests
+swiftc Swift/Logger.swift Swift/HistoryManager.swift Tests/HistoryTests.swift -o /tmp/uttr-history-tests
+/tmp/uttr-history-tests
 swiftc -parse-as-library Swift/Cleanup/TextCleanup.swift \
-  Tests/CleanupEngineChecks.swift -o /tmp/uttr-cleanup-checks
-/tmp/uttr-cleanup-checks
-swiftc Swift/ClipboardTransaction.swift Tests/ClipboardChecks.swift -o /tmp/uttr-clipboard-checks
-/tmp/uttr-clipboard-checks
-swiftc Swift/Logger.swift Swift/ClipboardTransaction.swift Swift/Selection/SelectionReader.swift Tests/SelectionChecks.swift -o /tmp/uttr-selection-checks
-/tmp/uttr-selection-checks
+  Tests/CleanupEngineTests.swift -o /tmp/uttr-cleanup-tests
+/tmp/uttr-cleanup-tests
+swiftc Swift/ClipboardTransaction.swift Tests/ClipboardTests.swift -o /tmp/uttr-clipboard-tests
+/tmp/uttr-clipboard-tests
+swiftc Swift/Logger.swift Swift/ClipboardTransaction.swift Swift/Selection/SelectionReader.swift Tests/SelectionTests.swift -o /tmp/uttr-selection-tests
+/tmp/uttr-selection-tests
 swiftc -parse-as-library Swift/Logger.swift Swift/HistoryManager.swift Swift/ClipboardTransaction.swift Swift/Selection/SelectionReader.swift \
   Swift/Speech/SpeechCompletion.swift Swift/Speech/SpeechEngine.swift Swift/Speech/ReadAloud.swift Swift/Speech/SpeechChunks.swift \
-  Tests/SpeechChecks.swift -o /tmp/uttr-speech-checks
-/tmp/uttr-speech-checks
+  Tests/SpeechTests.swift -o /tmp/uttr-speech-tests
+/tmp/uttr-speech-tests
 swiftc -parse-as-library Swift/Speech/SpeechCompletion.swift Swift/Speech/SpeechPipeline.swift \
-  Tests/SpeechPipelineChecks.swift -o /tmp/uttr-speech-pipeline-checks
-/tmp/uttr-speech-pipeline-checks
+  Tests/SpeechPipelineTests.swift -o /tmp/uttr-speech-pipeline-tests
+/tmp/uttr-speech-pipeline-tests
 
 swiftc -parse-as-library Swift/Speech/SpeechCompletion.swift Swift/Speech/SpeechPipeline.swift \
   Swift/Speech/SpeechModels.swift Swift/Speech/TTSModelHost.swift Swift/Speech/VoiceModelFiles.swift Swift/Speech/SharedVoicePreparation.swift \
-  Tests/ExpressiveSpeechChecks.swift -o /tmp/uttr-expressive-speech-checks
-/tmp/uttr-expressive-speech-checks
+  Tests/ExpressiveSpeechTests.swift -o /tmp/uttr-expressive-speech-tests
+/tmp/uttr-expressive-speech-tests
 
 swiftc -parse-as-library Swift/Logger.swift Swift/Cleanup/TextCleanup.swift \
   Swift/Speech/SpeechCompletion.swift Swift/Coordination/ActionPolicy.swift Swift/Coordination/ActionCoordinator.swift \
-  Tests/CoordinationChecks.swift -o /tmp/uttr-coordination-checks
-/tmp/uttr-coordination-checks
+  Tests/CoordinationTests.swift -o /tmp/uttr-coordination-tests
+/tmp/uttr-coordination-tests
 ```
 
 The clipboard check uses a private named pasteboard, never the general one. The

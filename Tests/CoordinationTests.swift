@@ -4,7 +4,7 @@ import Foundation
 /// capture, models, selection, speech, paste, and focus. No audio, models,
 /// clipboard, or permissions.
 @main
-struct CoordinationChecks {
+struct CoordinationTests {
     @MainActor
     static func main() async {
         checkPriorityOrder()
@@ -22,7 +22,7 @@ struct CoordinationChecks {
         await checkPriorityRejections()
         await checkBlockedRecording()
         await checkQuit()
-        print("Coordination checks passed")
+        print("Coordination tests passed")
     }
 
     static func checkPriorityOrder() {
@@ -82,7 +82,7 @@ struct CoordinationChecks {
 
 // MARK: - Scenarios
 
-extension CoordinationChecks {
+extension CoordinationTests {
     @MainActor
     static func checkLocalCleanupFailure() async {
         let h = Harness()
@@ -605,7 +605,7 @@ final class Harness {
 
     init() {
         let logger = Logger(writer: LogWriter(fileURL: FileManager.default.temporaryDirectory
-            .appendingPathComponent("uttr-coordination-checks-\(UUID().uuidString).log")))
+            .appendingPathComponent("uttr-coordination-tests-\(UUID().uuidString).log")))
         let services = ActionServices(
             providerReady: { [unowned self] in providerReady },
             startCapture: { [unowned self] in captures += 1 },

@@ -2,13 +2,13 @@ import Foundation
 
 /// Runs the cleanup engine against a fake backend. No model, clipboard, or history.
 @main
-struct CleanupEngineChecks {
+struct CleanupEngineTests {
     @MainActor
     static func main() async throws {
         // Fail rather than hang if a continuation is not resumed.
         Thread.detachNewThread {
             Thread.sleep(forTimeInterval: 30)
-            FileHandle.standardError.write(Data("Cleanup checks timed out\n".utf8))
+            FileHandle.standardError.write(Data("Cleanup tests timed out\n".utf8))
             exit(1)
         }
         try await checkSkips()
@@ -18,7 +18,7 @@ struct CleanupEngineChecks {
         try await checkSlowAndBusy()
         try await checkCancellationAndShutDown()
         try await checkCancellationBeforeResult()
-        print("Cleanup checks passed")
+        print("Cleanup tests passed")
     }
 
     @MainActor

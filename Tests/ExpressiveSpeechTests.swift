@@ -1,7 +1,7 @@
 import Foundation
 
 @main
-struct ExpressiveSpeechChecks {
+struct ExpressiveSpeechTests {
     @MainActor
     static func main() async throws {
         checkPresets()
@@ -11,7 +11,7 @@ struct ExpressiveSpeechChecks {
         try await checkSharedPreparationCancellation()
         try await checkSerializedUse()
         try await checkPreparationCancellationAndRetry()
-        print("Expressive speech checks passed")
+        print("Expressive speech tests passed")
     }
 
     private static func checkPresets() {

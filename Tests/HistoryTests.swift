@@ -1,7 +1,7 @@
 import Foundation
 
 @main
-struct HistoryChecks {
+struct HistoryTests {
     static func main() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let recordings = directory.appendingPathComponent("recordings")
@@ -11,7 +11,7 @@ struct HistoryChecks {
 
         try checkDecoding()
         try checkLimits(directory: directory, recordings: recordings, logger: logger)
-        print("History checks passed")
+        print("History tests passed")
     }
 
     static func checkDecoding() throws {

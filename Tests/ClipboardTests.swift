@@ -2,12 +2,12 @@ import AppKit
 
 /// Restore rules and snapshot round-trips on a private pasteboard, never the general one.
 @main
-struct ClipboardChecks {
+struct ClipboardTests {
     static func main() {
         precondition(ClipboardTransaction.shouldRestore(current: 5, expected: 5))
         precondition(!ClipboardTransaction.shouldRestore(current: 6, expected: 5))
 
-        let board = NSPasteboard(name: NSPasteboard.Name("uttr.clipboard-checks.\(UUID().uuidString)"))
+        let board = NSPasteboard(name: NSPasteboard.Name("uttr.clipboard-tests.\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
 
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF, 0x10])
@@ -91,6 +91,6 @@ struct ClipboardChecks {
         precondition(a.restore(ifChangeCountIs: board.changeCount))
         precondition(dump() == seeded)
 
-        print("Clipboard checks passed")
+        print("Clipboard tests passed")
     }
 }

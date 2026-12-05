@@ -1,13 +1,13 @@
 import Foundation
 
 @main
-struct SpeechPipelineChecks {
+struct SpeechPipelineTests {
     @MainActor
     static func main() async {
         await boundsAndStaleAudio()
         await failedReads()
         await skipQueuedAudio()
-        print("Speech pipeline checks passed")
+        print("Speech pipeline tests passed")
     }
 
     @MainActor
