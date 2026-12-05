@@ -63,6 +63,9 @@ Or use the build script:
 Debug builds produce **uttr Debug.app** with an amber DEV badge on the wordmark icon
 (D at smaller sizes). A D beside the menu bar icon and the name in About identify
 the running build. `./build.sh -c Debug --open` opens it from the build directory.
+`build.sh` stamps both configurations with the latest `vX.Y.Z` tag, so Settings →
+About shows the version the build is based on; a build started from Xcode shows
+the project's placeholder version.
 
 Debug uses Xcode's “Sign to Run Locally” (ad-hoc signing), including the complete
 app bundle and its Info.plist. The script enables signing for Debug; no developer
