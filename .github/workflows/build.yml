@@ -8,6 +8,7 @@ env:
 
 jobs:
   tests:
+    name: Tests
     runs-on: macos-26
 
     steps:
@@ -23,6 +24,7 @@ jobs:
         run: Tools/test.sh
 
   build:
+    name: Build
     runs-on: macos-26
 
     steps:
