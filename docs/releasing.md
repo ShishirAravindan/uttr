@@ -43,8 +43,9 @@ other branch, and refuses a version whose tag already exists.
    titled with the release name.
 
 Runs share a release concurrency group and are not cancelled by another run.
-Local and Debug builds keep the project's placeholder version. There is no
-required `CHANGELOG.md` in this repository.
+`build.sh` stamps local builds with the latest `vX.Y.Z` tag; builds started from
+Xcode keep the project's placeholder version. There is no required `CHANGELOG.md`
+in this repository.
 
 ## Maintainer Review
 

@@ -16,6 +16,7 @@ struct SettingsTabView: View {
     @State private var settingsFileOpenFailed = false
     @State private var removingModel: ExpressiveSpeechModel?
     @State private var showRemoveModel = false
+    @State private var showAcknowledgements = false
     @StateObject private var audioDevices = AudioDeviceManager()
     @Environment(\.colorScheme) var scheme
 
@@ -485,6 +486,11 @@ struct SettingsTabView: View {
                         .buttonStyle(.plain)
                         .help("github.com/ShishirAravindan/uttr")
                         .accessibilityLabel("Open the uttr repository on GitHub")
+                        Button("Acknowledgements") { showAcknowledgements = true }
+                            .font(.system(size: 11))
+                            .foregroundColor(.accentLink(for: scheme))
+                            .buttonStyle(.plain)
+                            .help("Open-source projects uttr is built on")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -492,6 +498,7 @@ struct SettingsTabView: View {
                 .padding(.horizontal, 16)
             }
         }
+        .sheet(isPresented: $showAcknowledgements) { AcknowledgementsView() }
     }
 
     // MARK: - Helpers

@@ -7,12 +7,22 @@ This guide covers building and developing uttr from source.
 - **Xcode 26.4 or later** — CI builds with 26.4.1
 - **macOS 15.5 or later** — Required to run the app
 - **Apple Silicon** — Required for FluidAudio / Neural Engine
+- **Network access** — For package resolution, and for the app's first model download
 
-Xcode resolves [FluidAudio](https://github.com/FluidInference/FluidAudio),
-[Yams](https://github.com/jpsim/Yams), and the
-[MLX Audio runtime](https://github.com/Blaizzy/mlx-audio-swift) through Swift Package Manager. The checked-in
-`Package.resolved` pins the versions. Building requires access to those packages;
-running the app also needs network access for its first model download.
+### Third-party packages
+
+uttr depends directly on five Swift packages:
+[FluidAudio](https://github.com/FluidInference/FluidAudio),
+[MLX Swift](https://github.com/ml-explore/mlx-swift),
+[MLX Audio Swift](https://github.com/Blaizzy/mlx-audio-swift),
+[Swift Hugging Face](https://github.com/huggingface/swift-huggingface), and
+[Yams](https://github.com/jpsim/Yams).
+
+- **Resolution:** Xcode fetches them, and the packages they depend on, through
+  Swift Package Manager. The checked-in `Package.resolved` pins every version.
+- **Acknowledgements:** Settings → About → Acknowledgements credits these five
+  with their makers and licenses. When a direct dependency is added or removed,
+  update the list in `Swift/AcknowledgementsView.swift`.
 
 ## Repository Structure
 
@@ -63,6 +73,9 @@ Or use the build script:
 Debug builds produce **uttr Debug.app** with an amber DEV badge on the wordmark icon
 (D at smaller sizes). A D beside the menu bar icon and the name in About identify
 the running build. `./build.sh -c Debug --open` opens it from the build directory.
+`build.sh` stamps both configurations with the latest `vX.Y.Z` tag, so Settings →
+About shows the version the build is based on; a build started from Xcode shows
+the project's placeholder version.
 
 Debug uses Xcode's “Sign to Run Locally” (ad-hoc signing), including the complete
 app bundle and its Info.plist. The script enables signing for Debug; no developer

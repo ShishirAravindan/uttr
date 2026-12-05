@@ -88,6 +88,13 @@ if [ "$CONFIGURATION" = "Debug" ]; then
     SIGNING_SETTINGS=(CODE_SIGNING_ALLOWED=YES)
 fi
 
+# Local builds show the latest release tag instead of the project's placeholder version.
+VERSION_SETTINGS=()
+LATEST_TAG=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n1)
+if [ -n "$LATEST_TAG" ]; then
+    VERSION_SETTINGS=(MARKETING_VERSION="${LATEST_TAG#v}")
+fi
+
 # Build
 echo -e "${YELLOW}Building...${NC}"
 xcodebuild -project uttr.xcodeproj \
@@ -95,6 +102,7 @@ xcodebuild -project uttr.xcodeproj \
     -configuration "$CONFIGURATION" \
     -destination 'platform=macOS,arch=arm64' \
     "${SIGNING_SETTINGS[@]}" \
+    "${VERSION_SETTINGS[@]}" \
     build
 
 # Find the built app
