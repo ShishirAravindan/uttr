@@ -51,8 +51,8 @@ in this repository.
 ## Maintainer Review
 
 Before merging an app change, review its PR build and the manual checks relevant
-to the changed behavior. Merge with **Rebase and merge** so each commit lands on
-`main` as written. After running a release:
+to the changed behavior. Merge with **Create a merge commit** so the PR's commits
+land on `main` as written. After running a release:
 
 - Inspect the Release run in [Actions](https://github.com/ShishirAravindan/uttr/actions).
 - Verify the published ZIP, tag, SHA256, and the version in Settings → About.
