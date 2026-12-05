@@ -7,12 +7,22 @@ This guide covers building and developing uttr from source.
 - **Xcode 26.4 or later** — CI builds with 26.4.1
 - **macOS 15.5 or later** — Required to run the app
 - **Apple Silicon** — Required for FluidAudio / Neural Engine
+- **Network access** — For package resolution, and for the app's first model download
 
-Xcode resolves [FluidAudio](https://github.com/FluidInference/FluidAudio),
-[Yams](https://github.com/jpsim/Yams), and the
-[MLX Audio runtime](https://github.com/Blaizzy/mlx-audio-swift) through Swift Package Manager. The checked-in
-`Package.resolved` pins the versions. Building requires access to those packages;
-running the app also needs network access for its first model download.
+### Third-party packages
+
+uttr depends directly on five Swift packages:
+[FluidAudio](https://github.com/FluidInference/FluidAudio),
+[MLX Swift](https://github.com/ml-explore/mlx-swift),
+[MLX Audio Swift](https://github.com/Blaizzy/mlx-audio-swift),
+[Swift Hugging Face](https://github.com/huggingface/swift-huggingface), and
+[Yams](https://github.com/jpsim/Yams).
+
+- **Resolution:** Xcode fetches them, and the packages they depend on, through
+  Swift Package Manager. The checked-in `Package.resolved` pins every version.
+- **Acknowledgements:** Settings → About → Acknowledgements credits these five
+  with their makers and licenses. When a direct dependency is added or removed,
+  update the list in `Swift/AcknowledgementsView.swift`.
 
 ## Repository Structure
 
