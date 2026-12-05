@@ -11,7 +11,7 @@ NC='\033[0m' # No Color
 CONFIGURATION="Release"
 CLEAN=false
 OPEN_APP=false
-PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 usage() {
     echo "Usage: $0 [OPTIONS]"
