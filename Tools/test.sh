@@ -106,9 +106,9 @@ FAILED=()
 for name in "${SELECTED[@]}"; do
     start=$SECONDS
     if run_test "$name" >"$WORK/$name.log" 2>&1; then
-        printf "${GREEN}PASS${NC} %-18s %ds\n" "$name" $((SECONDS - start))
+        printf "${GREEN}PASS${NC} %-18s %4s\n" "$name" "$((SECONDS - start))s"
     else
-        printf "${RED}FAIL${NC} %-18s %ds\n" "$name" $((SECONDS - start))
+        printf "${RED}FAIL${NC} %-18s %4s\n" "$name" "$((SECONDS - start))s"
         sed 's/^/    /' "$WORK/$name.log"
         FAILED+=("$name")
     fi

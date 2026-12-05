@@ -228,7 +228,7 @@ run_phase() {
                 if [ "$name" = "Build" ] && [ $((frame % 5)) -eq 0 ]; then
                     detail=$(build_progress "$first_line")
                 fi
-                line=$(printf '%s %-18s %s%s' "${SPINNER[frame % ${#SPINNER[@]}]}" "$name" \
+                line=$(printf '%s %-18s %7s%s' "${SPINNER[frame % ${#SPINNER[@]}]}" "$name" \
                     "$(format_time $((SECONDS - start)))" "$detail")
                 printf "\r\033[K${DIM}%s${NC}" "${line:0:$((width - 1))}"
                 frame=$((frame + 1))
