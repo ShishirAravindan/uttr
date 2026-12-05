@@ -2,10 +2,14 @@
 set -euo pipefail
 
 # Default values
-CONFIGURATION="Release"
+CONFIGURATION="Debug"
 CLEAN=false
 OPEN_APP=false
+INSTALL=false
 VERBOSE=false
+DERIVED_DATA="${UTTR_DERIVED_DATA:-}"
+VERSION="${UTTR_VERSION:-}"
+BUILD_NUMBER="${UTTR_BUILD_NUMBER:-}"
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 FINAL_APP_PATH="/Applications/uttr.app"
 
@@ -15,16 +19,21 @@ usage() {
     echo "Build uttr from source"
     echo ""
     echo "Options:"
-    echo "  -c, --configuration  Build configuration: Debug or Release (default: Release)"
+    echo "  -c, --configuration  Build configuration: Debug or Release (default: Debug)"
     echo "  -C, --clean          Clean build folder before building"
-    echo "  -o, --open           Open app after successful build"
+    echo "  -i, --install        Install the Release build to $FINAL_APP_PATH"
+    echo "  -o, --open           Open the app after a successful build"
     echo "  -v, --verbose        Stream the full xcodebuild output"
+    echo "  --derived-data DIR   DerivedData folder (env: UTTR_DERIVED_DATA; default: Xcode's)"
+    echo "  --version X.Y.Z      Version to stamp (env: UTTR_VERSION; default: latest v* tag)"
+    echo "  --build-number N     Build number to stamp (env: UTTR_BUILD_NUMBER; default: project's)"
     echo "  -h, --help           Show this help message"
     echo ""
     echo "Examples:"
-    echo "  $0                   # Release build"
-    echo "  $0 -c Debug          # Debug build"
-    echo "  $0 --clean --open    # Clean Release build, then open app"
+    echo "  $0                          # Debug build"
+    echo "  $0 -c Release               # Release build, left in DerivedData"
+    echo "  $0 -c Release --install     # Release build, installed to $FINAL_APP_PATH"
+    echo "  $0 --clean --open           # Clean Debug build, then open app"
 }
 
 die() {
@@ -58,6 +67,10 @@ while [[ $# -gt 0 ]]; do
             CLEAN=true
             shift
             ;;
+        -i|--install)
+            INSTALL=true
+            shift
+            ;;
         -o|--open)
             OPEN_APP=true
             shift
@@ -65,6 +78,18 @@ while [[ $# -gt 0 ]]; do
         -v|--verbose)
             VERBOSE=true
             shift
+            ;;
+        --derived-data)
+            DERIVED_DATA="${2:-}"
+            shift 2 || die "$1 needs a value"
+            ;;
+        --version)
+            VERSION="${2:-}"
+            shift 2 || die "$1 needs a value"
+            ;;
+        --build-number)
+            BUILD_NUMBER="${2:-}"
+            shift 2 || die "$1 needs a value"
             ;;
         -h|--help)
             usage
@@ -82,33 +107,64 @@ done
 if [[ "$CONFIGURATION" != "Debug" && "$CONFIGURATION" != "Release" ]]; then
     die "Invalid configuration: $CONFIGURATION (must be 'Debug' or 'Release')"
 fi
+if [ "$INSTALL" = true ] && [ "$CONFIGURATION" != "Release" ]; then
+    die "--install installs Release builds only; add -c Release"
+fi
 
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
     VERBOSE=true
 fi
 
+if [ -n "$DERIVED_DATA" ]; then
+    mkdir -p "$DERIVED_DATA"
+    DERIVED_DATA="$(cd "$DERIVED_DATA" && pwd)"
+fi
+
 cd "$PROJECT_DIR"
 
 # Local builds show the latest release tag instead of the project's placeholder version.
-LATEST_TAG=$(git tag -l 'v[0-9]*' --sort=-v:refname 2>/dev/null | sed -n 1p || true)
-VERSION="${LATEST_TAG#v}"
+VERSION="${VERSION#v}"
+if [ -z "$VERSION" ]; then
+    LATEST_TAG=$(git tag -l 'v[0-9]*' --sort=-v:refname 2>/dev/null | sed -n 1p || true)
+    VERSION="${LATEST_TAG#v}"
+fi
 
 XCODEBUILD=(xcodebuild -project uttr.xcodeproj -scheme uttr)
+if [ -n "$DERIVED_DATA" ]; then
+    XCODEBUILD+=(-derivedDataPath "$DERIVED_DATA")
+fi
 CONFIG_ARGS=(-configuration "$CONFIGURATION" -destination 'platform=macOS,arch=arm64')
+
+RESOLVE_ARGS=()
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    RESOLVE_ARGS=(-onlyUsePackageVersionsFromResolvedFile)
+fi
 
 # Debug signs the whole app for local use. Release keeps the distribution build's
 # existing unsigned behavior; it must not inherit a developer's local identity.
 BUILD_SETTINGS=(CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO)
+EXPECTED_ID="io.github.Rakk301.uttr"
 if [ "$CONFIGURATION" = "Debug" ]; then
     BUILD_SETTINGS=(CODE_SIGNING_ALLOWED=YES)
+    EXPECTED_ID="io.github.Rakk301.uttr.debug"
 fi
 if [ -n "$VERSION" ]; then
     BUILD_SETTINGS+=(MARKETING_VERSION="$VERSION")
 fi
+if [ -n "$BUILD_NUMBER" ]; then
+    BUILD_SETTINGS+=(CURRENT_PROJECT_VERSION="$BUILD_NUMBER")
+fi
 
-# Output goes to a temporary log until the DerivedData folder is known.
-TEMP_LOG=$(mktemp "${TMPDIR:-/tmp}/uttr-build.XXXXXX")
-LOG="$TEMP_LOG"
+# The full log goes to the DerivedData folder. With Xcode's default folder it
+# starts as a temporary file, moved once the folder is known.
+TEMP_LOG=""
+if [ -n "$DERIVED_DATA" ]; then
+    LOG="$DERIVED_DATA/uttr-build.log"
+    : >"$LOG"
+else
+    TEMP_LOG=$(mktemp "${TMPDIR:-/tmp}/uttr-build.XXXXXX")
+    LOG="$TEMP_LOG"
+fi
 # Removes a temporary log on exit unless a failure message pointed at it.
 KEEP_LOG=false
 remove_temp_log() {
@@ -200,6 +256,38 @@ run_phase() {
     exit "$rc"
 }
 
+# Reads one Info.plist value.
+plist_value() {
+    /usr/libexec/PlistBuddy -c "Print :$2" "$1/Contents/Info.plist" 2>/dev/null || true
+}
+
+verify_app() {
+    local app=$1 failed=false value
+    value=$(plist_value "$app" CFBundleShortVersionString)
+    if [ "$value" != "$EXPECTED_VERSION" ]; then
+        echo "error: version is '$value', expected '$EXPECTED_VERSION'"
+        failed=true
+    fi
+    if [ -n "$BUILD_NUMBER" ]; then
+        value=$(plist_value "$app" CFBundleVersion)
+        if [ "$value" != "$BUILD_NUMBER" ]; then
+            echo "error: build number is '$value', expected '$BUILD_NUMBER'"
+            failed=true
+        fi
+    fi
+    value=$(plist_value "$app" CFBundleIdentifier)
+    if [ "$value" != "$EXPECTED_ID" ]; then
+        echo "error: bundle ID is '$value', expected '$EXPECTED_ID'"
+        failed=true
+    fi
+    value=$(lipo -archs "$app/Contents/MacOS/$(plist_value "$app" CFBundleExecutable)" 2>/dev/null || true)
+    if [ "$value" != "arm64" ]; then
+        echo "error: architectures are '$value', expected 'arm64'"
+        failed=true
+    fi
+    [ "$failed" = false ]
+}
+
 # The target's MARKETING_VERSION for this configuration, read from the project file.
 project_version() {
     local pbx=uttr.xcodeproj/project.pbxproj root target list config i=0
@@ -227,7 +315,7 @@ else
 fi
 printf "${GREEN}uttr${NC} · %s · %s\n" "$CONFIGURATION" "$VERSION_LABEL"
 
-run_phase "Resolve packages" "${XCODEBUILD[@]}" -resolvePackageDependencies
+run_phase "Resolve packages" "${XCODEBUILD[@]}" -resolvePackageDependencies ${RESOLVE_ARGS[@]+"${RESOLVE_ARGS[@]}"}
 
 # Find the built app and the DerivedData folder
 if ! SETTINGS=$("${XCODEBUILD[@]}" "${CONFIG_ARGS[@]}" -showBuildSettings 2>>"$LOG"); then
@@ -239,20 +327,23 @@ setting() {
 }
 BUILD_DIR=$(setting BUILT_PRODUCTS_DIR)
 APP_PATH="$BUILD_DIR/$(setting FULL_PRODUCT_NAME)"
-DERIVED_DATA="$(setting BUILD_DIR)"
-DERIVED_DATA="${DERIVED_DATA%/Build/Products}"
-mkdir -p "$DERIVED_DATA"
-mv "$TEMP_LOG" "$DERIVED_DATA/uttr-build.log"
-LOG="$DERIVED_DATA/uttr-build.log"
-TEMP_LOG=""
+EXPECTED_VERSION="${VERSION:-$(setting MARKETING_VERSION)}"
+if [ -n "$TEMP_LOG" ]; then
+    DERIVED_DATA="$(setting BUILD_DIR)"
+    DERIVED_DATA="${DERIVED_DATA%/Build/Products}"
+    mkdir -p "$DERIVED_DATA"
+    mv "$TEMP_LOG" "$DERIVED_DATA/uttr-build.log"
+    LOG="$DERIVED_DATA/uttr-build.log"
+    TEMP_LOG=""
+fi
 
 if [ "$CLEAN" = true ]; then
     run_phase "Clean" "${XCODEBUILD[@]}" "${CONFIG_ARGS[@]}" clean
 fi
 run_phase "Build" "${XCODEBUILD[@]}" "${CONFIG_ARGS[@]}" "${BUILD_SETTINGS[@]}" build
+run_phase "Verify" verify_app "$APP_PATH"
 
-# Debug builds run in-place — separate bundle ID avoids permission conflicts with /Applications/uttr.app
-if [ "$CONFIGURATION" = "Release" ]; then
+if [ "$INSTALL" = true ]; then
     run_phase "Install" install_app
     APP_PATH="$FINAL_APP_PATH"
 fi
