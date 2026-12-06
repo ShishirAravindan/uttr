@@ -30,15 +30,17 @@ other branch, and refuses a version whose tag already exists.
 
 1. **Version:** choose the next version from the inputs and name the release
    `uttr vX.Y.Z: <title>`.
-2. **Build:** the macOS 26 runner selects Xcode 26.4.1 and builds the Release scheme
-   with signing disabled into a temporary derived-data directory. The version is
-   stamped into the app as `MARKETING_VERSION`, with the workflow run number as
-   `CURRENT_PROJECT_VERSION`, and checked in the built `Info.plist`.
-3. **Package:** zip `uttr.app` as `uttr.zip` and compute its SHA256.
-4. **Tag:** push the `vX.Y.Z` tag. This happens only after the build succeeds.
-5. **Publish:** create a [GitHub Release](https://github.com/ShishirAravindan/uttr/releases)
+2. **Test:** the macOS 26 runner selects Xcode 26.4.1 and runs `Tools/test.sh`. A
+   failing test stops the release before anything is built or tagged.
+3. **Build:** `Tools/build.sh -c Release` builds with signing disabled into a
+   temporary derived-data directory, stamping the version as `MARKETING_VERSION`
+   and the workflow run number as `CURRENT_PROJECT_VERSION`. Its Verify phase checks
+   the stamped version, build number, bundle ID and architecture.
+4. **Package:** zip `uttr.app` as `uttr.zip` and compute its SHA256.
+5. **Tag:** push the `vX.Y.Z` tag. This happens only after the build succeeds.
+6. **Publish:** create a [GitHub Release](https://github.com/ShishirAravindan/uttr/releases)
    with the release name, the ZIP, installation instructions, and hash.
-6. **Update the tap:** check out `ShishirAravindan/homebrew-tap`, update
+7. **Update the tap:** check out `ShishirAravindan/homebrew-tap`, update
    `Casks/uttr.rb` with the version/hash, and open a `bump/uttr-v…` PR there,
    titled with the release name.
 
@@ -97,7 +99,8 @@ Gatekeeper handling.
 
 ## Troubleshooting
 
-- **Build fails:** inspect the Xcode step and Swift Package Manager resolution.
+- **Tests fail:** the Run tests step names the failing test; run `Tools/test.sh <name>` locally.
+- **Build fails:** the Build App step shows the failing phase (Resolve packages, Build or Verify) and its errors.
 - **Tag collision:** inspect remote tags before retrying; the workflow refuses to
   overwrite an existing tag.
 - **Tap update fails:** check `HOMEBREW_TAP_TOKEN` access and whether a release
