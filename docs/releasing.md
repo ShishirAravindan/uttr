@@ -32,10 +32,12 @@ other branch, and refuses a version whose tag already exists.
    `uttr vX.Y.Z: <title>`.
 2. **Test:** the macOS 26 runner selects Xcode 26.4.1 and runs `Tools/test.sh`. A
    failing test stops the release before anything is built or tagged.
-3. **Build:** `Tools/build.sh -c Release` builds with signing disabled into a
-   temporary derived-data directory, stamping the version as `MARKETING_VERSION`
-   and the workflow run number as `CURRENT_PROJECT_VERSION`. Its Verify phase checks
-   the stamped version, build number, bundle ID and architecture.
+3. **Build:** import the [release certificate](#release-signing) into a temporary
+   keychain. `Tools/build.sh -c Release` builds into a temporary derived-data
+   directory, stamping the version as `MARKETING_VERSION` and the workflow run
+   number as `CURRENT_PROJECT_VERSION`, then signs the app with the certificate.
+   Its Verify phase checks the stamped version, build number, bundle ID,
+   architecture and signature.
 4. **Package:** zip `uttr.app` as `uttr.zip` and compute its SHA256.
 5. **Tag:** push the `vX.Y.Z` tag. This happens only after the build succeeds.
 6. **Publish:** create a [GitHub Release](https://github.com/ShishirAravindan/uttr/releases)
@@ -49,6 +51,42 @@ Runs share a release concurrency group and are not cancelled by another run.
 `--version` or `UTTR_VERSION` is set; builds started from Xcode keep the
 project's placeholder version. There is no required `CHANGELOG.md`
 in this repository.
+
+## Release Signing
+
+Releases are signed with a self-signed certificate so upgrades keep their
+Accessibility and Microphone grants. macOS stores each grant with the app's
+designated requirement. For a signed release that is the bundle ID plus the
+certificate, the same for every release. An unsigned build's requirement is its
+content hash, which changes with every build. Verify fails if a signed build's
+requirement still names a content hash. Developer ID with notarization would
+also remove the first-launch Gatekeeper step, but costs $99 a year.
+
+The workflow reads two repository secrets:
+
+| Secret | Contents |
+|---|---|
+| `RELEASE_SIGNING_P12` | The certificate and private key as a base64-encoded `.p12` |
+| `RELEASE_SIGNING_PASSWORD` | The `.p12` password |
+
+The certificate is **uttr Release Signing**, RSA 4096, valid until December 2036.
+The maintainer keeps the `.p12` and its password outside GitHub. Replacing the
+certificate changes the designated requirement, so every user must grant access
+again after the next upgrade. To restore it, set both secrets again from that copy:
+
+```bash
+base64 -i uttr-release-signing.p12 | gh secret set RELEASE_SIGNING_P12 --repo ShishirAravindan/uttr
+gh secret set RELEASE_SIGNING_PASSWORD --repo ShishirAravindan/uttr
+```
+
+To create a certificate, open `/System/Library/CoreServices/Certificate Assistant.app`
+and choose **Create a Certificate…**: Identity Type **Self-Signed Root**,
+Certificate Type **Code Signing**, and **Let me override defaults** to set the
+validity period and key size. Keep the default key usage (Signature) and extended
+key usage (Code Signing). Then, in
+`/System/Library/CoreServices/Applications/Keychain Access.app`, select the
+certificate under **My Certificates** and choose **File → Export Items…** as a
+`.p12`.
 
 ## Maintainer Review
 
@@ -81,7 +119,13 @@ brew upgrade --cask uttr
 ## Local Packaging
 
 Build an unsigned Release into a derived-data directory of your choice. The app
-lands under its `Build/Products/Release/`, and Verify checks the stamped version:
+lands under its `Build/Products/Release/`, and Verify checks the stamped version.
+To sign it as a release is signed, import the `.p12` into a temporary keychain
+as the Import signing certificate step in
+[release.yml](../.github/workflows/release.yml) does. Then pass the identity
+with `--sign-identity` and that keychain with `--sign-keychain`. A certificate
+in the login keychain also works, but macOS asks for your login password before
+each use:
 
 ```bash
 Tools/build.sh -c Release --derived-data /path/to/derived-data
@@ -93,14 +137,16 @@ shasum -a 256 /tmp/uttr.zip
 To install a local Release build, run `Tools/build.sh -c Release --install`; only
 `--install` replaces `/Applications/uttr.app`.
 Local packaging does not publish a release or update the tap. The distributed
-app is unsigned and not notarized; follow
+app is self-signed and not notarized; follow
 [Getting Started](getting-started.md#allowing-the-app-gatekeeper) for first-launch
 Gatekeeper handling.
 
 ## Troubleshooting
 
 - **Tests fail:** the Run tests step names the failing test; run `Tools/test.sh <name>` locally.
-- **Build fails:** the Build App step shows the failing phase (Resolve packages, Build or Verify) and its errors.
+- **Build fails:** the Build App step shows the failing phase (Resolve packages, Build, Sign or Verify) and its errors.
+- **Certificate import fails:** check that both signing secrets are set and that
+  the password matches the `.p12`.
 - **Tag collision:** inspect remote tags before retrying; the workflow refuses to
   overwrite an existing tag.
 - **Tap update fails:** check `HOMEBREW_TAP_TOKEN` access and whether a release

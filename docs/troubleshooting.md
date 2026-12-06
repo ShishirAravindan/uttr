@@ -28,6 +28,11 @@ missing from the list, use the folder action beside the guidance to reveal the
 running app in Finder, then add it with **+**. The app refreshes its permissions
 and re-registers the hotkey when access is granted.
 
+Releases are signed with the same certificate, so upgrades keep their grants. An
+entry left by an older, unsigned release can show as on without working; remove
+it with **−**, then add uttr again or run
+`tccutil reset Accessibility io.github.Rakk301.uttr`.
+
 Debug builds appear as **uttr Debug**, with separate grants from Release. A local
 ad-hoc rebuild may need a fresh grant; see [Development](development.md#required-permissions).
 
