@@ -102,9 +102,11 @@ the running build. `Tools/build.sh --open` opens it from the build directory.
 build is based on; a build started from Xcode shows the project's placeholder
 version.
 
-Debug uses Xcode's “Sign to Run Locally” (ad-hoc signing), including the complete
-app bundle and its Info.plist. The script enables signing for Debug; no developer
-certificate or team is required. Xcode builds Release unsigned; only a certificate
+Debug uses Xcode's automatic signing with an Apple Development certificate for the
+project's team, covering the complete app bundle and its Info.plist. macOS ties
+its grants to the bundle ID and that certificate, so they survive rebuilds. To
+build Debug under your own account, select your team under Signing & Capabilities
+in Xcode. Xcode builds Release unsigned; only a certificate
 named with `--sign-identity` signs it, as the release workflow does. See
 [Release signing](releasing.md#release-signing).
 
