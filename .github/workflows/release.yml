@@ -109,12 +109,47 @@ jobs:
       - name: Run tests
         run: Tools/test.sh
 
+      - name: Import signing certificate
+        id: signing
+        env:
+          P12: ${{ secrets.RELEASE_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.RELEASE_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$P12" ] || [ -z "$P12_PASSWORD" ]; then
+            echo "::error::RELEASE_SIGNING_P12 and RELEASE_SIGNING_PASSWORD must be set"
+            exit 1
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(uuidgen)
+          base64 --decode <<< "$P12" > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/signing.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          IDENTITY=$(security find-identity -p codesigning "$KEYCHAIN" | awk '/^ +1\)/ {print $2; exit}')
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::No code-signing identity in RELEASE_SIGNING_P12"
+            exit 1
+          fi
+          echo "keychain=$KEYCHAIN" >> "$GITHUB_OUTPUT"
+          echo "identity=$IDENTITY" >> "$GITHUB_OUTPUT"
+
       - name: Build App
         env:
           UTTR_DERIVED_DATA: ${{ runner.temp }}/DerivedData
           UTTR_VERSION: ${{ steps.version.outputs.version }}
           UTTR_BUILD_NUMBER: ${{ github.run_number }}
+          UTTR_SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
+          UTTR_SIGN_KEYCHAIN: ${{ steps.signing.outputs.keychain }}
         run: Tools/build.sh -c Release
+
+      - name: Remove signing keychain
+        if: always() && steps.signing.outputs.keychain != ''
+        env:
+          KEYCHAIN: ${{ steps.signing.outputs.keychain }}
+        run: security delete-keychain "$KEYCHAIN"
 
       - name: Create ZIP
         run: |
