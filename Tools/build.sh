@@ -360,7 +360,7 @@ if ! SETTINGS=$("${XCODEBUILD[@]}" "${CONFIG_ARGS[@]}" -showBuildSettings 2>>"$L
     die "Could not read build settings. Full log: $LOG"
 fi
 setting() {
-    printf '%s\n' "$SETTINGS" | sed -n "/^[[:space:]]*$1 = /{s///p;q;}"
+    sed -n "/^[[:space:]]*$1 = /{s///p;q;}" <<<"$SETTINGS"
 }
 BUILD_DIR=$(setting BUILT_PRODUCTS_DIR)
 APP_PATH="$BUILD_DIR/$(setting FULL_PRODUCT_NAME)"
