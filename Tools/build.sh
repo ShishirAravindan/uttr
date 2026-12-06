@@ -10,6 +10,8 @@ VERBOSE=false
 DERIVED_DATA="${UTTR_DERIVED_DATA:-}"
 VERSION="${UTTR_VERSION:-}"
 BUILD_NUMBER="${UTTR_BUILD_NUMBER:-}"
+SIGN_IDENTITY="${UTTR_SIGN_IDENTITY:-}"
+SIGN_KEYCHAIN="${UTTR_SIGN_KEYCHAIN:-}"
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 FINAL_APP_PATH="/Applications/uttr.app"
 
@@ -27,6 +29,8 @@ usage() {
     echo "  --derived-data DIR   DerivedData folder (env: UTTR_DERIVED_DATA; default: Xcode's)"
     echo "  --version X.Y.Z      Version to stamp (env: UTTR_VERSION; default: latest v* tag)"
     echo "  --build-number N     Build number to stamp (env: UTTR_BUILD_NUMBER; default: project's)"
+    echo "  --sign-identity NAME Certificate that signs Release (env: UTTR_SIGN_IDENTITY; default: unsigned)"
+    echo "  --sign-keychain PATH Keychain holding that certificate (env: UTTR_SIGN_KEYCHAIN)"
     echo "  -h, --help           Show this help message"
     echo ""
     echo "Examples:"
@@ -91,6 +95,14 @@ while [[ $# -gt 0 ]]; do
             BUILD_NUMBER="${2:-}"
             shift 2 || die "$1 needs a value"
             ;;
+        --sign-identity)
+            SIGN_IDENTITY="${2:-}"
+            shift 2 || die "$1 needs a value"
+            ;;
+        --sign-keychain)
+            SIGN_KEYCHAIN="${2:-}"
+            shift 2 || die "$1 needs a value"
+            ;;
         -h|--help)
             usage
             exit 0
@@ -109,6 +121,9 @@ if [[ "$CONFIGURATION" != "Debug" && "$CONFIGURATION" != "Release" ]]; then
 fi
 if [ "$INSTALL" = true ] && [ "$CONFIGURATION" != "Release" ]; then
     die "--install installs Release builds only; add -c Release"
+fi
+if [ -n "$SIGN_IDENTITY" ] && [ "$CONFIGURATION" != "Release" ]; then
+    die "--sign-identity signs Release builds only; add -c Release"
 fi
 
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
@@ -140,8 +155,8 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
     RESOLVE_ARGS=(-onlyUsePackageVersionsFromResolvedFile)
 fi
 
-# Debug signs the whole app for local use. Release keeps the distribution build's
-# existing unsigned behavior; it must not inherit a developer's local identity.
+# Debug signs the whole app for local use. Xcode leaves Release unsigned so it
+# never inherits a developer's identity; a named certificate signs it afterwards.
 BUILD_SETTINGS=(CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO)
 EXPECTED_ID="io.github.Rakk301.uttr"
 if [ "$CONFIGURATION" = "Debug" ]; then
@@ -285,7 +300,29 @@ verify_app() {
         echo "error: architectures are '$value', expected 'arm64'"
         failed=true
     fi
+    if [ -n "$SIGN_IDENTITY" ]; then
+        if ! codesign --verify --deep --strict "$app" 2>&1; then
+            failed=true
+        fi
+        value=$(codesign -d -r- "$app" 2>&1 | sed -n 's/^designated => //p')
+        if [[ "$value" != "identifier \"$EXPECTED_ID\" and "* ]] || [[ "$value" == *cdhash* ]]; then
+            echo "error: designated requirement is '$value', expected the bundle ID and certificate"
+            failed=true
+        fi
+    fi
     [ "$failed" = false ]
+}
+
+# Signs nested code first, then the app with its entitlements.
+sign_app() {
+    local app=$1 args=(--force --sign "$SIGN_IDENTITY") code
+    if [ -n "$SIGN_KEYCHAIN" ]; then
+        args+=(--keychain "$SIGN_KEYCHAIN")
+    fi
+    while IFS= read -r -d '' code; do
+        codesign "${args[@]}" "$code" || return
+    done < <(find "$app/Contents/Frameworks" -name '*.dylib' -print0 2>/dev/null)
+    codesign "${args[@]}" --entitlements "$ENTITLEMENTS" "$app"
 }
 
 # The target's MARKETING_VERSION for this configuration, read from the project file.
@@ -328,6 +365,7 @@ setting() {
 BUILD_DIR=$(setting BUILT_PRODUCTS_DIR)
 APP_PATH="$BUILD_DIR/$(setting FULL_PRODUCT_NAME)"
 EXPECTED_VERSION="${VERSION:-$(setting MARKETING_VERSION)}"
+ENTITLEMENTS="$PROJECT_DIR/$(setting CODE_SIGN_ENTITLEMENTS)"
 if [ -n "$TEMP_LOG" ]; then
     DERIVED_DATA="$(setting BUILD_DIR)"
     DERIVED_DATA="${DERIVED_DATA%/Build/Products}"
@@ -341,6 +379,9 @@ if [ "$CLEAN" = true ]; then
     run_phase "Clean" "${XCODEBUILD[@]}" "${CONFIG_ARGS[@]}" clean
 fi
 run_phase "Build" "${XCODEBUILD[@]}" "${CONFIG_ARGS[@]}" "${BUILD_SETTINGS[@]}" build
+if [ -n "$SIGN_IDENTITY" ]; then
+    run_phase "Sign" sign_app "$APP_PATH"
+fi
 run_phase "Verify" verify_app "$APP_PATH"
 
 if [ "$INSTALL" = true ]; then

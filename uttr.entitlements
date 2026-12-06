@@ -11,14 +11,8 @@
 	<!-- File access - to save audio files, access project folder -->
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
-	<!-- Allow Unsigned executable memory - Allows Python interpreter execution (JIT compilation) -->
-	<key>com.apple.security.cs.allow-unsigned-executable-memory</key>
-	<true/>
-	<!-- Network access - to connect to the transcription server -->
+	<!-- Network access - to download models and reach a local cleanup server -->
 	<key>com.apple.security.network.client</key>
-	<true/>
-	<!-- Network server access - to bind to localhost ports for the transcription server -->
-	<key>com.apple.security.network.server</key>
 	<true/>
 	<!-- Accessibility - to register hotkeys, paste-at-cursor -->
 	<key>com.apple.security.device.accessibility</key>

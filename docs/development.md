@@ -83,9 +83,13 @@ DerivedData folder. On failure it shows the error lines and the log's path.
 | `--derived-data DIR` | DerivedData folder (`UTTR_DERIVED_DATA`). Default: Xcode's own |
 | `--version X.Y.Z` | Version to stamp (`UTTR_VERSION`). Default: the latest `vX.Y.Z` tag |
 | `--build-number N` | Build number to stamp (`UTTR_BUILD_NUMBER`). Default: the project's |
+| `--sign-identity NAME` | With `-c Release`, sign with this certificate (`UTTR_SIGN_IDENTITY`). Default: unsigned |
+| `--sign-keychain PATH` | Keychain holding that certificate (`UTTR_SIGN_KEYCHAIN`) |
 
 A flag beats its environment variable. Verify checks the built app's version,
-build number (when set), bundle ID, and that it is `arm64`. With `GITHUB_ACTIONS`
+build number (when set), bundle ID, and that it is `arm64`. For a signed Release,
+it also checks the signature and that the designated requirement names the bundle
+ID and certificate. With `GITHUB_ACTIONS`
 set, the output is verbose and uncoloured.
 
 ### Debug and Release identity
@@ -98,9 +102,13 @@ the running build. `Tools/build.sh --open` opens it from the build directory.
 build is based on; a build started from Xcode shows the project's placeholder
 version.
 
-Debug uses Xcode's “Sign to Run Locally” (ad-hoc signing), including the complete
-app bundle and its Info.plist. The script enables signing for Debug; no developer
-certificate or team is required. Release's script signing flags stay unchanged.
+Debug uses Xcode's automatic signing with an Apple Development certificate for the
+project's team, covering the complete app bundle and its Info.plist. macOS ties
+its grants to the bundle ID and that certificate, so they survive rebuilds. To
+build Debug under your own account, select your team under Signing & Capabilities
+in Xcode. Xcode builds Release unsigned; only a certificate
+named with `--sign-identity` signs it, as the release workflow does. See
+[Release signing](releasing.md#release-signing).
 
 Release builds use **uttr.app** and the original wordmark icon. The existing bundle
 IDs stay `io.github.Rakk301.uttr.debug` and `io.github.Rakk301.uttr`, so macOS keeps
