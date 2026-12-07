@@ -122,7 +122,9 @@ jobs:
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
           KEYCHAIN_PASSWORD=$(uuidgen)
           base64 --decode <<< "$P12" > "$RUNNER_TEMP/signing.p12"
+          ORIGINAL_KEYCHAINS=$(security list-keychains -d user | xargs)
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $ORIGINAL_KEYCHAINS
           security set-keychain-settings -lut 3600 "$KEYCHAIN"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           security import "$RUNNER_TEMP/signing.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign
@@ -134,6 +136,7 @@ jobs:
             exit 1
           fi
           echo "keychain=$KEYCHAIN" >> "$GITHUB_OUTPUT"
+          echo "original-keychains=$ORIGINAL_KEYCHAINS" >> "$GITHUB_OUTPUT"
           echo "identity=$IDENTITY" >> "$GITHUB_OUTPUT"
 
       - name: Build App
@@ -149,7 +152,10 @@ jobs:
         if: always() && steps.signing.outputs.keychain != ''
         env:
           KEYCHAIN: ${{ steps.signing.outputs.keychain }}
-        run: security delete-keychain "$KEYCHAIN"
+          ORIGINAL_KEYCHAINS: ${{ steps.signing.outputs.original-keychains }}
+        run: |
+          security list-keychains -d user -s $ORIGINAL_KEYCHAINS
+          security delete-keychain "$KEYCHAIN"
 
       - name: Create ZIP
         run: |
