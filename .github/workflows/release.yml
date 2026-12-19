@@ -3,6 +3,14 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: Build and sign only, without publishing
+        type: boolean
+        default: false
+      reviewed_sha:
+        description: Full reviewed commit SHA (required for a dry run)
+        type: string
+        required: false
       bump:
         description: Version part to increase
         type: choice
@@ -18,34 +26,63 @@ on:
         required: false
 
 permissions:
-  contents: write
-  pull-requests: read
+  contents: read
 
 concurrency:
-  group: release
+  group: ${{ inputs.dry_run && format('rehearsal-{0}', github.run_id) || 'release' }}
   cancel-in-progress: false
 
 env:
   XCODE_VERSION: '26.4.1'
 
 jobs:
-  build-and-release:
-    name: Build and Release
-    if: github.ref == 'refs/heads/main'
+  build:
+    name: Build signed ZIP
     runs-on: macos-26
+    outputs:
+      artifact: ${{ steps.package.outputs.artifact }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+      tag: ${{ steps.version.outputs.tag }}
 
     steps:
+      - name: Authorize revision
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [[ "$GITHUB_REPOSITORY" != ShishirAravindan/uttr || "$GITHUB_REF" != refs/heads/* ]]; then
+            echo "::error::Select a branch in ShishirAravindan/uttr"
+            exit 1
+          fi
+          if [[ "$DRY_RUN" == true ]]; then
+            if [[ "$GITHUB_ACTOR" != "$GITHUB_REPOSITORY_OWNER" || "$TRIGGERING_ACTOR" != "$GITHUB_REPOSITORY_OWNER" || "$REVIEWED_SHA" != "$GITHUB_SHA" ]]; then
+              echo "::error::Dry runs require the owner and the full reviewed commit SHA"
+              exit 1
+            fi
+            echo "### Rehearsal only — $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$GITHUB_REF" != refs/heads/main || -n "$REVIEWED_SHA" ]]; then
+            echo "::error::Publication requires main and an empty reviewed_sha"
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Choose version
         id: version
         env:
+          DRY_RUN: ${{ inputs.dry_run }}
           BUMP: ${{ inputs.bump }}
           REQUESTED: ${{ inputs.version }}
         run: |
+          if [[ "$DRY_RUN" == true ]]; then
+            echo "version=0.0.0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           LATEST=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n1)
           LATEST=${LATEST:-v0.0.0}
           IFS=. read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
@@ -79,28 +116,6 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Name release
-        id: name
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REQUESTED: ${{ inputs.title }}
-          TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          TITLE="$REQUESTED"
-          if [ -z "$TITLE" ]; then
-            TITLE=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state merged --limit 30 \
-              --json title,mergedAt --jq 'sort_by(.mergedAt) | last | .title // ""')
-            TITLE=$(sed -E 's/^[a-z]+(\([^)]*\))?!?: //' <<< "$TITLE")
-            TITLE="$(tr '[:lower:]' '[:upper:]' <<< "${TITLE:0:1}")${TITLE:1}"
-          fi
-
-          NAME="uttr $TAG"
-          if [ -n "$TITLE" ]; then
-            NAME="$NAME: $TITLE"
-          fi
-          echo "Release name: $NAME"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-
       - name: Setup Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
@@ -121,8 +136,10 @@ jobs:
           fi
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
           KEYCHAIN_PASSWORD=$(uuidgen)
-          base64 --decode <<< "$P12" > "$RUNNER_TEMP/signing.p12"
           ORIGINAL_KEYCHAINS=$(security list-keychains -d user | xargs)
+          echo "original-keychains=$ORIGINAL_KEYCHAINS" >> "$GITHUB_OUTPUT"
+          umask 077
+          base64 --decode <<< "$P12" > "$RUNNER_TEMP/signing.p12"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           security list-keychains -d user -s "$KEYCHAIN" $ORIGINAL_KEYCHAINS
           security set-keychain-settings -lut 3600 "$KEYCHAIN"
@@ -136,7 +153,6 @@ jobs:
             exit 1
           fi
           echo "keychain=$KEYCHAIN" >> "$GITHUB_OUTPUT"
-          echo "original-keychains=$ORIGINAL_KEYCHAINS" >> "$GITHUB_OUTPUT"
           echo "identity=$IDENTITY" >> "$GITHUB_OUTPUT"
 
       - name: Build App
@@ -149,29 +165,90 @@ jobs:
         run: Tools/build.sh -c Release
 
       - name: Remove signing keychain
-        if: always() && steps.signing.outputs.keychain != ''
+        if: always()
         env:
-          KEYCHAIN: ${{ steps.signing.outputs.keychain }}
           ORIGINAL_KEYCHAINS: ${{ steps.signing.outputs.original-keychains }}
         run: |
-          security list-keychains -d user -s $ORIGINAL_KEYCHAINS
-          security delete-keychain "$KEYCHAIN"
+          rm -f "$RUNNER_TEMP/signing.p12"
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          if [[ -f "$KEYCHAIN" ]]; then
+            if [[ -n "$ORIGINAL_KEYCHAINS" ]]; then
+              security list-keychains -d user -s $ORIGINAL_KEYCHAINS
+            fi
+            security delete-keychain "$KEYCHAIN"
+          fi
 
-      - name: Create ZIP
+      - name: Package and verify signed ZIP
+        id: package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          KIND: ${{ inputs.dry_run && 'rehearsal' || 'release' }}
         run: |
-          cd $RUNNER_TEMP/DerivedData/Build/Products/Release
-          zip -r $RUNNER_TEMP/uttr.zip uttr.app
+          mkdir "$RUNNER_TEMP/package"
+          ditto -c -k --keepParent "$RUNNER_TEMP/DerivedData/Build/Products/Release/uttr.app" "$RUNNER_TEMP/package/uttr.zip"
+          Tools/verify-release.sh "$RUNNER_TEMP/package/uttr.zip" "$VERSION" "$GITHUB_RUN_NUMBER"
+          cd "$RUNNER_TEMP/package"
+          shasum -a 256 uttr.zip > uttr.zip.sha256
+          SHA=$(awk '{print $1}' uttr.zip.sha256)
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "artifact=$KIND-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "$KIND $VERSION (build $GITHUB_RUN_NUMBER) · $GITHUB_SHA · SHA256 $SHA" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Compute SHA256
-        id: sha
+      - name: Retain verified package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.artifact }}
+          path: ${{ runner.temp }}/package/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish release
+    needs: build
+    if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: ${{ runner.temp }}/package
+      - name: Verify package before tagging
+        env:
+          SHA: ${{ needs.build.outputs.sha256 }}
         run: |
-          SHA=$(shasum -a 256 $RUNNER_TEMP/uttr.zip | awk '{print $1}')
-          echo "sha256=$SHA" >> $GITHUB_OUTPUT
+          cd "$RUNNER_TEMP/package"
+          echo "$SHA  uttr.zip" | sha256sum --check
+
+      - name: Name release
+        id: name
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.title }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          TITLE="$REQUESTED"
+          if [ -z "$TITLE" ]; then
+            TITLE=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state merged --limit 30 \
+              --json title,mergedAt --jq 'sort_by(.mergedAt) | last | .title // ""')
+            TITLE=$(sed -E 's/^[a-z]+(\([^)]*\))?!?: //' <<< "$TITLE")
+            TITLE="$(tr '[:lower:]' '[:upper:]' <<< "${TITLE:0:1}")${TITLE:1}"
+          fi
+
+          NAME="uttr $TAG"
+          if [ -n "$TITLE" ]; then
+            NAME="$NAME: $TITLE"
+          fi
+          echo "Release name: $NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
       - name: Tag release
         id: tag
         env:
-          TAG: ${{ steps.version.outputs.tag }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -180,11 +257,11 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           name: ${{ steps.name.outputs.name }}
-          files: ${{ runner.temp }}/uttr.zip
+          files: ${{ runner.temp }}/package/uttr.zip
           body: |
             ## Installation
 
@@ -201,7 +278,7 @@ jobs:
 
             ## SHA256
             ```
-            ${{ steps.sha.outputs.sha256 }}
+            ${{ needs.build.outputs.sha256 }}
             ```
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -217,8 +294,8 @@ jobs:
         run: |
           VERSION="${{ steps.tag.outputs.tag }}"
           VERSION="${VERSION#v}"
-          sed -i '' "s/version \".*\"/version \"$VERSION\"/" homebrew-tap/Casks/uttr.rb
-          sed -i '' "s/sha256 \".*\"/sha256 \"${{ steps.sha.outputs.sha256 }}\"/" homebrew-tap/Casks/uttr.rb
+          sed -i "s/version \".*\"/version \"$VERSION\"/" homebrew-tap/Casks/uttr.rb
+          sed -i "s/sha256 \".*\"/sha256 \"${{ needs.build.outputs.sha256 }}\"/" homebrew-tap/Casks/uttr.rb
 
       - name: Open PR in tap repo
         uses: peter-evans/create-pull-request@v6
