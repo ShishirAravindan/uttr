@@ -36,12 +36,13 @@ concurrency and consumes a workflow run number. It never reserves a version,
 pushes a tag, publishes a release or feed, or accesses the tap token.
 
 Download the three-day `rehearsal-<commit>-<attempt>` artifact into an empty
-directory. From the repository root, replace RUN_ID and BUILD_NUMBER with
-the run ID and workflow run number shown in Actions.
+directory. From the repository root, substitute the run ID, exact artifact
+name and workflow run number shown in Actions. Use the exact artifact name
+so the CLI extracts the ZIP and checksum directly into the chosen directory.
 
 ```bash
 out=$(mktemp -d)
-gh run download RUN_ID -R ShishirAravindan/uttr -p 'rehearsal-*' -D "$out"
+gh run download RUN_ID -R ShishirAravindan/uttr -n ARTIFACT_NAME -D "$out"
 (cd "$out" && shasum -a 256 -c uttr.zip.sha256)
 Tools/verify-release.sh "$out/uttr.zip" 0.0.0 BUILD_NUMBER
 ```
