@@ -157,10 +157,10 @@ fi
 
 # Debug signs the whole app for local use. Xcode leaves Release unsigned so it
 # never inherits a developer's identity; a named certificate signs it afterwards.
-BUILD_SETTINGS=(CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO)
+BUILD_SETTINGS=("UTTR_SPARKLE_PUBLIC_KEY=${UTTR_SPARKLE_PUBLIC_KEY:-}" CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO)
 EXPECTED_ID="io.github.Rakk301.uttr"
 if [ "$CONFIGURATION" = "Debug" ]; then
-    BUILD_SETTINGS=(CODE_SIGNING_ALLOWED=YES)
+    BUILD_SETTINGS=(CODE_SIGNING_ALLOWED=YES UTTR_SPARKLE_PUBLIC_KEY=)
     EXPECTED_ID="io.github.Rakk301.uttr.debug"
 fi
 if [ -n "$VERSION" ]; then
@@ -322,6 +322,11 @@ sign_app() {
     while IFS= read -r -d '' code; do
         codesign "${args[@]}" "$code" || return
     done < <(find "$app/Contents/Frameworks" -name '*.dylib' -print0 2>/dev/null)
+    local framework="$app/Contents/Frameworks/Sparkle.framework"
+    local version="$framework/Versions/Current"
+    for code in "$version/Autoupdate" "$version/Updater.app" "$version"/XPCServices/*.xpc "$framework"; do
+        codesign "${args[@]}" "$code" || return
+    done
     codesign "${args[@]}" --entitlements "$ENTITLEMENTS" "$app"
 }
 

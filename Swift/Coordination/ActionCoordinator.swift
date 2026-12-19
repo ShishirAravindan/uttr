@@ -92,8 +92,10 @@ final class ActionCoordinator {
     private let services: ActionServices
     private let feedback: ActionFeedback
     private let logger: Logger
+    var onIdleChanged: ((Bool) -> Void)?
     private(set) var state: ActionState = .idle {
         didSet {
+            if (state == .idle) != (oldValue == .idle) { onIdleChanged?(state == .idle) }
             let active = state.priority == .tts
             if active != (oldValue.priority == .tts) { onReadAloudActivityChanged?(active) }
             switch state {

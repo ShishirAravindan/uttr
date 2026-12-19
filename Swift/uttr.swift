@@ -6,6 +6,10 @@ import AVFoundation
 struct uttr: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
+    #if !DEBUG
+    @StateObject private var updates = AppUpdates.shared
+    #endif
+
     var body: some Scene {
         Settings {
             SettingsWindowView(
@@ -15,6 +19,16 @@ struct uttr: App {
             )
         }
         .defaultSize(width: 520, height: 580)
+        #if !DEBUG
+        .commands {
+            CommandGroup(after: .appSettings) {
+                if updates.available {
+                    Button("Check for Updates…") { updates.check() }
+                        .disabled(!updates.canCheck)
+                }
+            }
+        }
+        #endif
     }
 }
 
@@ -58,6 +72,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         setupCoordinator()
         startTranscriptionProvider()
         requestPermissions()
+        #if !DEBUG
+        AppUpdates.shared.start(allowPrompt: permissionManager.hasAllPermissions)
+        #endif
         logger?.log("=== App Setup Complete ===", level: .info)
     }
 
@@ -367,6 +384,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
             coordinator.onReadAloudPlaybackChanged = { [weak self] in
                 self?.popoverViewModel.readAloudPlayback = $0
             }
+            #if !DEBUG
+            coordinator.onIdleChanged = { AppUpdates.shared.setIdle($0) }
+            #endif
             self.coordinator = coordinator
         }
     }
