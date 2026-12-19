@@ -44,15 +44,17 @@ validation jobs unless requested. See [Development](docs/development.md).
 ## Git and review
 
 Check status and current main before branching; preserve unrelated local changes.
-Use the origin repository explicitly when `gh` sees both origin and upstream.
+Always open PRs with the authenticated `gh` CLI. Specify the origin repository
+explicitly when `gh` sees both origin and upstream.
 Check author/committer identity against the user's configured profile and recent
 commits before committing; do not change it without authorization.
 
 Use conventional commits: `type(optional-scope): imperative description`. One
 commit does one thing. Tests get their own commits within the same PR. Changes to
 agent instructions need a body explaining why the guidance is useful. Do not add
-agent attribution trailers. PRs should describe the concrete behavior and relevant
-validation, with any remaining manual checks. PRs merge with a merge commit, no
+agent attribution trailers. Follow recent PRs with an italic summary, **Why** and
+**Key changes**. Report validation and manual follow-up in chat instead of
+adding checklists or notes to the PR author. PRs merge with a merge commit, no
 squash or rebase; keep commits small and focused. Merging never releases; see
 [Releasing](docs/releasing.md).
 
