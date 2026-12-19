@@ -11,6 +11,10 @@ on:
         description: Full reviewed commit SHA (required for a dry run)
         type: string
         required: false
+      changes:
+        description: Optional plain-text release notes, one change per line
+        type: string
+        required: false
       bump:
         description: Version part to increase
         type: choice
@@ -43,6 +47,7 @@ jobs:
       artifact: ${{ steps.package.outputs.artifact }}
       sha256: ${{ steps.package.outputs.sha256 }}
       tag: ${{ steps.version.outputs.tag }}
+      feed_sha: ${{ steps.feed.outputs.sha256 }}
 
     steps:
       - name: Authorize revision
@@ -124,6 +129,41 @@ jobs:
       - name: Run tests
         run: Tools/test.sh
 
+      - name: Prepare updater signing key
+        id: update
+        env:
+          KIND: ${{ inputs.dry_run && 'rehearsal' || 'release' }}
+          SPARKLE_PRIVATE_KEY: ${{ !inputs.dry_run && secrets.SPARKLE_PRIVATE_KEY || '' }}
+        run: |
+          umask 077
+          PUBLIC=$(swift Tools/prepare-update-key.swift "$KIND" "$RUNNER_TEMP/update.key")
+          echo "public=$PUBLIC" >> "$GITHUB_OUTPUT"
+
+      - name: Read previous release
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC: ${{ steps.update.outputs.public }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          UPDATE_NOTES: ${{ inputs.changes }}
+        run: |
+          TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ "$TAG" == v0.7.0 && -z "${UPDATE_NOTES//[[:space:]]/}" ]]; then
+            UPDATE_NOTES="Check for updates in Settings → About. You can also turn on automatic checks and choose when to install."
+          fi
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p uttr.zip -D "$RUNNER_TEMP/previous"
+          unzip -p "$RUNNER_TEMP/previous/uttr.zip" uttr.app/Contents/Info.plist > "$RUNNER_TEMP/previous.plist"
+          BUILD=$(plutil -extract CFBundleVersion raw "$RUNNER_TEMP/previous.plist")
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          if [[ "$TAG" != v0.7.0 && "$DRY_RUN" != true ]]; then
+            PREVIOUS_KEY=$(plutil -extract SUPublicEDKey raw "$RUNNER_TEMP/previous.plist")
+            if [[ "$PREVIOUS_KEY" != "$PUBLIC" ]]; then
+              echo "::error::Sparkle key differs from the installed release"
+              exit 1
+            fi
+          fi
+          python3 Tools/update-notes.py "$TAG" > "$RUNNER_TEMP/changes.txt"
+
       - name: Import signing certificate
         id: signing
         env:
@@ -157,6 +197,7 @@ jobs:
 
       - name: Build App
         env:
+          UTTR_SPARKLE_PUBLIC_KEY: ${{ steps.update.outputs.public }}
           UTTR_DERIVED_DATA: ${{ runner.temp }}/DerivedData
           UTTR_VERSION: ${{ steps.version.outputs.version }}
           UTTR_BUILD_NUMBER: ${{ github.run_number }}
@@ -194,6 +235,23 @@ jobs:
           echo "artifact=$KIND-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           echo "$KIND $VERSION (build $GITHUB_RUN_NUMBER) · $GITHUB_SHA · SHA256 $SHA" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Sign and verify update feed
+        id: feed
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PREVIOUS_BUILD: ${{ steps.previous.outputs.build }}
+        run: |
+          python3 Tools/create-appcast.py --package "$RUNNER_TEMP/package" \
+            --tools "$RUNNER_TEMP/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin" \
+            --key "$RUNNER_TEMP/update.key" --notes "$RUNNER_TEMP/changes.txt" \
+            --version "$VERSION" --build "$GITHUB_RUN_NUMBER" --previous-build "$PREVIOUS_BUILD"
+          SHA=$(shasum -a 256 "$RUNNER_TEMP/package/appcast.xml" | awk '{print $1}')
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Remove updater signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/update.key"
+
       - name: Retain verified package
         uses: actions/upload-artifact@v4
         with:
@@ -219,9 +277,12 @@ jobs:
       - name: Verify package before tagging
         env:
           SHA: ${{ needs.build.outputs.sha256 }}
+          FEED_SHA: ${{ needs.build.outputs.feed_sha }}
         run: |
           cd "$RUNNER_TEMP/package"
           echo "$SHA  uttr.zip" | sha256sum --check
+          echo "$FEED_SHA  appcast.xml" | sha256sum --check
+          python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("appcast.xml").findtext("./channel/item/description"))' > notes.md
 
       - name: Name release
         id: name
@@ -256,32 +317,39 @@ jobs:
           git push origin "$TAG"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          name: ${{ steps.name.outputs.name }}
-          files: ${{ runner.temp }}/package/uttr.zip
-          body: |
-            ## Installation
-
-            ### Homebrew (Recommended)
-            ```bash
-            brew tap ShishirAravindan/tap
-            brew install --cask uttr
-            ```
-
-            ### Manual Download
-            1. Download `uttr.zip` below
-            2. Unzip and move to Applications
-            3. On first launch: System Settings → Privacy & Security → Open Anyway
-
-            ## SHA256
-            ```
-            ${{ needs.build.outputs.sha256 }}
-            ```
+      - name: Stage and publish GitHub Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          TITLE: ${{ steps.name.outputs.name }}
+        run: |
+          cd "$RUNNER_TEMP/package"
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" == v0.7.0 ]]; then
+            printf '\nIf you use v0.7.0 or earlier, upgrade once using Homebrew or the ZIP below. Future updates are available from Settings → About.\n' >> notes.md
+          fi
+          cat >> notes.md <<'NOTES'
+
+          ## Installation
+
+          ### Homebrew (Recommended)
+          ```bash
+          brew tap ShishirAravindan/tap
+          brew install --cask uttr
+          ```
+
+          ### Manual Download
+          1. Download `uttr.zip` below
+          2. Unzip and move to Applications
+          3. On first launch: System Settings → Privacy & Security → Open Anyway
+
+          ## SHA256
+          ```
+          ${{ needs.build.outputs.sha256 }}
+          ```
+          NOTES
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "$TITLE" --notes-file notes.md uttr.zip appcast.xml
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest
 
       - name: Update Homebrew tap
         uses: actions/checkout@v4
