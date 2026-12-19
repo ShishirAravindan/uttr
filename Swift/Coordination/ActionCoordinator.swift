@@ -95,7 +95,7 @@ final class ActionCoordinator {
     var onIdleChanged: ((Bool) -> Void)?
     private(set) var state: ActionState = .idle {
         didSet {
-            if (state == .idle) != (oldValue == .idle) { onIdleChanged?(state == .idle) }
+            notifyIdleChange()
             let active = state.priority == .tts
             if active != (oldValue.priority == .tts) { onReadAloudActivityChanged?(active) }
             switch state {
@@ -115,7 +115,19 @@ final class ActionCoordinator {
     }
     var onReadAloudPlaybackChanged: ((ReadAloudPlayback?) -> Void)?
     var onReadAloudActivityChanged: ((Bool) -> Void)?
-    private var runs: [Int: Run] = [:]
+    private var runs: [Int: Run] = [:] {
+        didSet { notifyIdleChange() }
+    }
+
+    // A second recording can finish before an earlier transcription or paste.
+    private var wasIdle = true
+    private func notifyIdleChange() {
+        let idle = state == .idle && runs.isEmpty && !isShutDown
+        guard idle != wasIdle else { return }
+        wasIdle = idle
+        onIdleChanged?(idle)
+    }
+
     private var lastRun = 0
     private var lastPhase: StatusPhase = .ready
     private var cancelled: [Task<Void, Never>] = []
