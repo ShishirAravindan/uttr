@@ -78,7 +78,10 @@ GitHub was still recording the merge.
 
 The merged PR supplies the release title. GitHub notes include PRs merged
 since the last published tag, even if they had no release label. The updater
-gets a shorter summary.
+gets a shorter summary. Both use the same opening list of changes. The list
+omits internal work such as `fix(ci)` and `feat(build)`. When there are no
+user-facing titles it says “Maintenance improvements.” Use the manual
+`changes` input to supply a more specific summary.
 
 ### Manual fallback
 
@@ -96,6 +99,7 @@ gh workflow run release.yml --repo ShishirAravindan/uttr -f bump=minor
 | `reviewed_sha` | Leave empty to publish. Required full commit ID for rehearsals. |
 | `bump` | `patch` (default), `minor`, or `major`, applied to the latest `vX.Y.Z` tag |
 | `version` | An exact `X.Y.Z` instead of the bump. It must be newer than the latest tag. |
+| `changes` | Optional plain-text summary shared by GitHub and Sparkle, one change per line. |
 | `title` | Release title. Defaults to the last merge PR title through the selected commit. Prefixes are stripped from automatic and typed titles. |
 
 Use a patch for fixes, a minor version for new features, and a major version for

@@ -91,9 +91,15 @@ func nextTag(_ previous: String, _ bump: Bump, override: String = "") throws -> 
 }
 
 func releaseName(_ tag: String, _ title: String) -> String {
-    let text = title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        .replacingOccurrences(of: #"^[a-z]+(\([^)]*\))?!?:\s*"#, with: "", options: .regularExpression)
-    return "uttr \(tag)" + (text.isEmpty ? "" : ": " + text.prefix(1).uppercased() + text.dropFirst())
+    let text = displayTitle(title)
+    return "uttr \(tag)" + (text.isEmpty ? "" : ": " + text)
+}
+
+func latestMergeTitle(at revision: String) throws -> String {
+    let log = try git("log", "--first-parent", "--merges", "-1", "--format=%s%x00%b", revision)
+    let fields = log.components(separatedBy: "\0")
+    guard fields.count == 2 else { return "" }
+    return changeTitle(subject: fields[0], body: fields[1])
 }
 
 @discardableResult
@@ -170,11 +176,7 @@ struct Release {
         }
         let tag = try nextTag(previous, bump, override: event.inputs?.version ?? "")
         var title = event.inputs?.title ?? env["PR_TITLE"] ?? ""
-        if title.isEmpty {
-            let body = try git("log", "--first-parent", "--merges", "--grep=^Merge pull request ",
-                               "-1", "--format=%b", "HEAD")
-            title = String(body.prefix { !$0.isNewline })
-        }
+        if title.isEmpty { title = try latestMergeTitle(at: "HEAD") }
         print("tag=\(tag)\nversion=\(tag.dropFirst())\nname=\(releaseName(tag, title))")
     }
 }

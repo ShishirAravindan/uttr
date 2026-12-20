@@ -6,6 +6,13 @@ struct UpdateFeedTests {
         let log = ["Merge pull request #8 from owner/topic", "feat(app): add updates\n\nWhy",
                    "docs: release process", "", "fix: keep grants (#7)", "", "fix: keep grants", ""]
         precondition(changes(log.joined(separator: "\0")) == ["Add updates", "Keep grants"])
+        let merges = ["fix(ci): release labeled merges from main (#46)", "",
+                      "feat: install updates from inside uttr (#44)", "",
+                      "Merge pull request #42 from owner/topic", "fix: preserve settings\n\nDetails"]
+        let history = merges.joined(separator: "\0")
+        precondition(changes(history) == ["Install updates from inside uttr", "Preserve settings"])
+        precondition(changes(history, override: "Custom summary") == ["Custom summary"])
+        precondition(changes("Merge pull request #9 from owner/empty\0") == ["Maintenance improvements."])
         precondition(changes("", override: "First\n\nSecond") == ["First", "Second"])
         precondition(changes("") == ["Maintenance improvements."])
         let notes = html(["A & B", "<img src='remote'>"])

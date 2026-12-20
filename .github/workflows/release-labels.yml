@@ -17,5 +17,5 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          swiftc -parse-as-library Tools/Release.swift -o "$RUNNER_TEMP/release"
+          swiftc -parse-as-library Tools/ReleaseTitle.swift Tools/Release.swift -o "$RUNNER_TEMP/release"
           "$RUNNER_TEMP/release" labels
