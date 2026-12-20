@@ -53,8 +53,31 @@ and data. Use a disposable account for live checks.
 
 ## Cutting a Release
 
-Releases are started by hand. Merging to `main` never publishes anything, so
-several PRs can land before the next release. Run the Release workflow from
+During review, apply exactly one release label to the PR that should ship
+the accumulated changes. Create these labels once in GitHub → Issues → Labels
+if they are missing. Only maintainers should apply them.
+
+| Label | On merge into main |
+|---|---|
+| None | No publication |
+| `release:patch` | Increment the patch number |
+| `release:minor` | Increment the minor number and reset patch |
+| `release:major` | Increment the major number and reset minor and patch |
+
+The Release labels job checks opened, reopened and relabeled PRs using
+the base branch workflow. It checks again on close. Multiple or unknown
+`release:` labels fail the check. Fix them before merge. Closing without
+merging does nothing. Adding a label after merge does not dispatch a release.
+
+The selected merge commit supplies the source and the triggering PR supplies
+the title. GitHub release notes include PRs merged since the last published
+tag, even if they had no release label. The updater gets a shorter summary.
+Only the trusted base is checked out during review. Signing runs against
+the merged commit after confirming it belongs to main.
+
+### Manual fallback
+
+For a missed release or an exact version, run the Release workflow from
 [Actions](https://github.com/ShishirAravindan/uttr/actions/workflows/release.yml)
 → **Run workflow** on `main`, or from a terminal:
 
@@ -68,7 +91,7 @@ gh workflow run release.yml --repo ShishirAravindan/uttr -f bump=minor
 | `reviewed_sha` | Leave empty to publish. Required full commit ID for rehearsals. |
 | `bump` | `patch` (default), `minor`, or `major`, applied to the latest `vX.Y.Z` tag |
 | `version` | An exact `X.Y.Z` instead of the bump. It must be newer than the latest tag. |
-| `title` | Release title. Defaults to the latest merged PR's title without its conventional-commit prefix. |
+| `title` | Release title. Defaults to the last merge PR title through the selected commit. Prefixes are stripped from automatic and typed titles. |
 
 Use a patch for fixes, a minor version for new features, and a major version for
 breaking changes to settings or stored data. Publication is blocked from any
@@ -98,7 +121,11 @@ other branch and for a version whose tag already exists.
    `Casks/uttr.rb` with the version/hash, and open a `bump/uttr-v…` PR there,
    titled with the release name.
 
-Production runs share a release concurrency group and are not cancelled by another run.
+Production requests queue in one concurrency group. GitHub may start them in
+a different order from the merges. A duplicate or stale request fails before
+signing if a later release already contains it. Check the latest release before
+dispatching manually. A tag ahead of the published version stops the queue's
+next release until the [partial release is repaired](#recovering-an-interrupted-release).
 `Tools/build.sh` stamps local builds with the latest `vX.Y.Z` tag, unless
 `--version` or `UTTR_VERSION` is set; builds started from Xcode keep the
 project's placeholder version. There is no required `CHANGELOG.md`
@@ -204,7 +231,7 @@ land on `main` as written. After running a release:
   does not itself make the Homebrew update available.
 
 Only the publish job's `GITHUB_TOKEN` has `contents: write` for tags and releases
-and `pull-requests: read` for the default title. The separate
+and `pull-requests: read` for generated notes. The separate
 `HOMEBREW_TAP_TOKEN` secret is used to check out the tap and open its cask PR.
 
 ## Recovering an interrupted release

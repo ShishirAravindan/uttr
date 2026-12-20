@@ -55,7 +55,9 @@ agent instructions need a body explaining why the guidance is useful. Do not add
 agent attribution trailers. Follow recent PRs with an italic summary, **Why** and
 **Key changes**. Report validation and manual follow-up in chat instead of
 adding checklists or notes to the PR author. PRs merge with a merge commit, no
-squash or rebase; keep commits small and focused. Merging never releases; see
+squash or rebase; keep commits small and focused. Merging to main releases only with one valid
+`release:patch`, `release:minor` or `release:major` label. Apply a release label
+only when the user requests publication. See
 [Releasing](docs/releasing.md).
 
 `backlog.md` is ignored local planning material; keep it out of commits and PRs.

@@ -1,11 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 
-TESTS=(logger history cleanup local-cleanup clipboard selection speech speech-pipeline expressive-speech coordination update-feed)
+TESTS=(logger history cleanup local-cleanup clipboard selection speech speech-pipeline expressive-speech coordination update-feed release)
 
 # Prints the source or swiftc arguments for one test.
 test_sources() {
     case $1 in
+        release) echo -parse-as-library -DTESTING Tools/Release.swift Tests/ReleaseTests.swift ;;
         update-feed) echo -parse-as-library -DTESTING Tools/UpdateFeed.swift Tests/UpdateFeedTests.swift ;;
         logger)
             echo Swift/Logger.swift Tests/LoggerTests.swift ;;
