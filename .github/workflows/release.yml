@@ -128,3 +128,24 @@ jobs:
             test -z "$BUMP"
             echo 'Direct push skipped'
           fi
+      - name: Replay real PR 45 on the runner and check label timing
+        if: steps.lookup.outputs.number == ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export GITHUB_SHA=65e41a0d6a656e9106ab652fdd5493b57a0effd4
+          export GITHUB_REF_NAME=main
+          planner="$RUNNER_TEMP/release"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+            "$planner" lookup | grep -x 'number=45'
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/45/events" > events.json
+          "$planner" decide < events.json > result
+          test ! -s result
+          jq '.[0] = [{"event":"labeled","label":{"name":"release:minor"}}] + .[0]' events.json |
+            "$planner" decide > result
+          grep -x 'bump=minor' result
+          grep -x "revision=$GITHUB_SHA" result
+          jq '.[0] += [{"event":"labeled","label":{"name":"release:minor"}}]' events.json |
+            "$planner" decide > result
+          test ! -s result
