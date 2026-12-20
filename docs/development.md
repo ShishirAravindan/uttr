@@ -11,16 +11,17 @@ This guide covers building and developing uttr from source.
 
 ### Third-party packages
 
-uttr depends directly on five Swift packages:
+uttr depends directly on six Swift packages:
 [FluidAudio](https://github.com/FluidInference/FluidAudio),
 [MLX Swift](https://github.com/ml-explore/mlx-swift),
 [MLX Audio Swift](https://github.com/Blaizzy/mlx-audio-swift),
+[Sparkle](https://github.com/sparkle-project/Sparkle),
 [Swift Hugging Face](https://github.com/huggingface/swift-huggingface), and
 [Yams](https://github.com/jpsim/Yams).
 
 - **Resolution:** Xcode fetches them, and the packages they depend on, through
   Swift Package Manager. The checked-in `Package.resolved` pins every version.
-- **Acknowledgements:** Settings → About → Acknowledgements credits these five
+- **Acknowledgements:** Settings → About → Acknowledgements credits these six
   with their makers and licenses. When a direct dependency is added or removed,
   update the list in `Swift/AcknowledgementsView.swift`.
 
