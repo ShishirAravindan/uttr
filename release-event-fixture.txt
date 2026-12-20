@@ -1,0 +1,1 @@
+Isolated release trigger test for #46.
