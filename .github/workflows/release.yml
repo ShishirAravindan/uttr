@@ -1,6 +1,11 @@
 name: Release
 
 on:
+  # Only read event metadata and the trusted base during review. Never
+  # check out a PR head in this workflow, including on label changes.
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, labeled, unlabeled, closed]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -33,22 +38,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ inputs.dry_run && format('rehearsal-{0}', github.run_id) || 'release' }}
-  cancel-in-progress: false
+  group: >-
+    ${{ (inputs.dry_run || (github.event_name == 'pull_request_target' &&
+    (!github.event.pull_request.merged || !contains(join(github.event.pull_request.labels.*.name, ','), 'release:'))))
+    && format('review-{0}', github.run_id) || 'release' }}
+  queue: max
 
 env:
   XCODE_VERSION: '26.4.1'
 
 jobs:
-  build:
-    name: Build signed ZIP
-    runs-on: macos-26
+  decision:
+    name: Release labels
+    runs-on: ubuntu-latest
     outputs:
-      artifact: ${{ steps.package.outputs.artifact }}
-      sha256: ${{ steps.package.outputs.sha256 }}
-      tag: ${{ steps.version.outputs.tag }}
-      feed_sha: ${{ steps.feed.outputs.sha256 }}
-
+      bump: ${{ steps.request.outputs.bump }}
+      revision: ${{ steps.request.outputs.revision }}
     steps:
       - name: Authorize revision
         env:
@@ -71,55 +76,54 @@ jobs:
             exit 1
           fi
 
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check release request
+        id: request
+        run: python3 Tools/release.py decide
+
+  build:
+    needs: decision
+    if: needs.decision.outputs.revision != ''
+    env:
+      REVISION: ${{ needs.decision.outputs.revision }}
+    name: Build signed ZIP
+    runs-on: macos-26
+    outputs:
+      artifact: ${{ steps.package.outputs.artifact }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+      tag: ${{ steps.version.outputs.tag }}
+      name: ${{ steps.version.outputs.name }}
+      previous: ${{ steps.version.outputs.previous }}
+      feed_sha: ${{ steps.feed.outputs.sha256 }}
+
+    steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.decision.outputs.revision }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Choose version
         id: version
         env:
+          GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
-          BUMP: ${{ inputs.bump }}
-          REQUESTED: ${{ inputs.version }}
+          BUMP: ${{ needs.decision.outputs.bump }}
         run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          PREVIOUS=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          export PREVIOUS
+          echo "previous=$PREVIOUS" >> "$GITHUB_OUTPUT"
           if [[ "$DRY_RUN" == true ]]; then
             echo "version=0.0.0" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          LATEST=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n1)
-          LATEST=${LATEST:-v0.0.0}
-          IFS=. read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
-          REQUESTED="${REQUESTED#v}"
-
-          if [ -n "$REQUESTED" ]; then
-            if ! [[ "$REQUESTED" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::Version must look like 1.2.3, got '$REQUESTED'"
-              exit 1
-            fi
-            IFS=. read -r NEW_MAJOR NEW_MINOR NEW_PATCH <<< "$REQUESTED"
-            if (( NEW_MAJOR < MAJOR || (NEW_MAJOR == MAJOR && (NEW_MINOR < MINOR || (NEW_MINOR == MINOR && NEW_PATCH <= PATCH))) )); then
-              echo "::error::$REQUESTED is not newer than $LATEST"
-              exit 1
-            fi
-            VERSION="$REQUESTED"
           else
-            case "$BUMP" in
-              major) VERSION="$((MAJOR + 1)).0.0" ;;
-              minor) VERSION="${MAJOR}.$((MINOR + 1)).0" ;;
-              *)     VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))" ;;
-            esac
+            git merge-base --is-ancestor "$REVISION" origin/main
+            python3 Tools/release.py plan
           fi
-
-          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
-            echo "::error::v$VERSION already exists"
-            exit 1
-          fi
-
-          echo "Releasing v$VERSION (previous: $LATEST)"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Setup Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -146,8 +150,8 @@ jobs:
           PUBLIC: ${{ steps.update.outputs.public }}
           DRY_RUN: ${{ inputs.dry_run }}
           UPDATE_NOTES: ${{ inputs.changes }}
+          TAG: ${{ steps.version.outputs.previous }}
         run: |
-          TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
           if [[ "$TAG" == v0.7.0 && -z "${UPDATE_NOTES//[[:space:]]/}" ]]; then
             UPDATE_NOTES="Check for updates in Settings → About. You can also turn on automatic checks and choose when to install."
           fi
@@ -232,8 +236,8 @@ jobs:
           shasum -a 256 uttr.zip > uttr.zip.sha256
           SHA=$(awk '{print $1}' uttr.zip.sha256)
           echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
-          echo "artifact=$KIND-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-          echo "$KIND $VERSION (build $GITHUB_RUN_NUMBER) · $GITHUB_SHA · SHA256 $SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "artifact=$KIND-$REVISION-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "$KIND $VERSION (build $GITHUB_RUN_NUMBER) · $REVISION · SHA256 $SHA" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Sign and verify update feed
         id: feed
@@ -262,7 +266,7 @@ jobs:
 
   publish:
     name: Publish release
-    needs: build
+    needs: [decision, build]
     if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
@@ -270,6 +274,9 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.decision.outputs.revision }}
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           name: ${{ needs.build.outputs.artifact }}
@@ -284,27 +291,29 @@ jobs:
           echo "$FEED_SHA  appcast.xml" | sha256sum --check
           python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("appcast.xml").findtext("./channel/item/description"))' > notes.md
 
-      - name: Name release
-        id: name
+      - name: Recheck release state before tagging
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED: ${{ inputs.title }}
-          TAG: ${{ needs.build.outputs.tag }}
+          PREVIOUS: ${{ needs.build.outputs.previous }}
         run: |
-          TITLE="$REQUESTED"
-          if [ -z "$TITLE" ]; then
-            TITLE=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state merged --limit 30 \
-              --json title,mergedAt --jq 'sort_by(.mergedAt) | last | .title // ""')
-            TITLE=$(sed -E 's/^[a-z]+(\([^)]*\))?!?: //' <<< "$TITLE")
-            TITLE="$(tr '[:lower:]' '[:upper:]' <<< "${TITLE:0:1}")${TITLE:1}"
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" != "$PREVIOUS" ]]; then
+            echo "::error::Published release changed during build. Review releases before retrying."
+            exit 1
           fi
+          python3 Tools/release.py verify
 
-          NAME="uttr $TAG"
-          if [ -n "$TITLE" ]; then
-            NAME="$NAME: $TITLE"
-          fi
-          echo "Release name: $NAME"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+      - name: Include all merged PRs in GitHub notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.build.outputs.previous }}
+          TAG: ${{ needs.build.outputs.tag }}
+          REVISION: ${{ needs.decision.outputs.revision }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="$TAG" -f previous_tag_name="$PREVIOUS" -f target_commitish="$REVISION" \
+            --jq .body > "$RUNNER_TEMP/merged.md"
+          printf '\n' >> "$RUNNER_TEMP/package/notes.md"
+          cat "$RUNNER_TEMP/merged.md" >> "$RUNNER_TEMP/package/notes.md"
 
       - name: Tag release
         id: tag
@@ -321,10 +330,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.tag }}
-          TITLE: ${{ steps.name.outputs.name }}
+          TITLE: ${{ needs.build.outputs.name }}
+          PREVIOUS: ${{ needs.build.outputs.previous }}
         run: |
           cd "$RUNNER_TEMP/package"
-          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" == v0.7.0 ]]; then
+          if [[ "$PREVIOUS" == v0.7.0 ]]; then
             printf '\nIf you use v0.7.0 or earlier, upgrade once using Homebrew or the ZIP below. Future updates are available from Settings → About.\n' >> notes.md
           fi
           cat >> notes.md <<'NOTES'
@@ -371,6 +381,6 @@ jobs:
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: homebrew-tap
           commit-message: "chore: bump uttr to ${{ steps.tag.outputs.tag }}"
-          title: ${{ steps.name.outputs.name }}
+          title: ${{ needs.build.outputs.name }}
           body: "Automated cask update for release [${{ steps.tag.outputs.tag }}](https://github.com/ShishirAravindan/uttr/releases/tag/${{ steps.tag.outputs.tag }})."
           branch: "bump/uttr-${{ steps.tag.outputs.tag }}"
