@@ -162,7 +162,9 @@ jobs:
               exit 1
             fi
           fi
-          python3 Tools/update-notes.py "$TAG" > "$RUNNER_TEMP/changes.txt"
+          swiftc -parse-as-library Tools/UpdateFeed.swift -o "$RUNNER_TEMP/update-feed"
+          git log --first-parent '--format=%s%x00%b%x00' "$TAG..HEAD" |
+            "$RUNNER_TEMP/update-feed" notes > "$RUNNER_TEMP/uttr.html"
 
       - name: Import signing certificate
         id: signing
@@ -241,10 +243,18 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           PREVIOUS_BUILD: ${{ steps.previous.outputs.build }}
         run: |
-          python3 Tools/create-appcast.py --package "$RUNNER_TEMP/package" \
-            --tools "$RUNNER_TEMP/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin" \
-            --key "$RUNNER_TEMP/update.key" --notes "$RUNNER_TEMP/changes.txt" \
-            --version "$VERSION" --build "$GITHUB_RUN_NUMBER" --previous-build "$PREVIOUS_BUILD"
+          BIN="$RUNNER_TEMP/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin"
+          KEY="$RUNNER_TEMP/update.key"
+          ZIP="$RUNNER_TEMP/package/uttr.zip"
+          WORK=$(mktemp -d)
+          cp "$ZIP" "$RUNNER_TEMP/uttr.html" "$WORK/"
+          "$BIN/generate_appcast" --ed-key-file "$KEY" --maximum-deltas 0 \
+            --download-url-prefix "https://github.com/ShishirAravindan/uttr/releases/download/v$VERSION/" \
+            --embed-release-notes "$WORK"
+          SIG=$("$RUNNER_TEMP/update-feed" verify "$VERSION" "$GITHUB_RUN_NUMBER" "$PREVIOUS_BUILD" \
+            "$(stat -f %z "$ZIP")" "$WORK/uttr.html" < "$WORK/appcast.xml")
+          "$BIN/sign_update" --verify --ed-key-file "$KEY" "$ZIP" "$SIG"
+          cp "$WORK/appcast.xml" "$RUNNER_TEMP/package/"
           SHA=$(shasum -a 256 "$RUNNER_TEMP/package/appcast.xml" | awk '{print $1}')
           echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
 
@@ -282,7 +292,8 @@ jobs:
           cd "$RUNNER_TEMP/package"
           echo "$SHA  uttr.zip" | sha256sum --check
           echo "$FEED_SHA  appcast.xml" | sha256sum --check
-          python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("appcast.xml").findtext("./channel/item/description"))' > notes.md
+          swiftc -parse-as-library "$GITHUB_WORKSPACE/Tools/UpdateFeed.swift" -o "$RUNNER_TEMP/update-feed"
+          "$RUNNER_TEMP/update-feed" extract < appcast.xml > notes.md
 
       - name: Name release
         id: name
