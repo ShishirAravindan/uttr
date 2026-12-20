@@ -12,17 +12,10 @@ func changes(_ log: String, override: String = "") -> [String] {
     let fields = log.components(separatedBy: "\0")
     var items = [String]()
     for index in stride(from: 0, to: fields.count - 1, by: 2) {
-        var title = fields[index].trimmingCharacters(in: .whitespacesAndNewlines)
-        let body = fields[index + 1].trimmingCharacters(in: .whitespacesAndNewlines)
-        if title.hasPrefix("Merge pull request "), let first = body.split(separator: "\n").first {
-            title = String(first)
-        }
-        let internalChange = #"^(test|docs|ci|chore|build|refactor|style)(\([^)]*\))?!?:"#
-        if title.range(of: internalChange, options: .regularExpression) != nil { continue }
-        title = title.replacingOccurrences(of: #"^\w+(\([^)]*\))?!?:\s*"#, with: "", options: .regularExpression)
-            .replacingOccurrences(of: #" \(#\d+\)$"#, with: "", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        title = title.prefix(1).uppercased() + title.dropFirst()
+        let raw = changeTitle(subject: fields[index], body: fields[index + 1])
+        let internalChange = #"^((test|docs|ci|chore|build|refactor|style)(\([^)]*\))?|\w+\((ci|build|test|docs)\))!?:"#
+        if raw.range(of: internalChange, options: .regularExpression) != nil { continue }
+        let title = displayTitle(raw)
         if !title.isEmpty && !items.contains(title) { items.append(title) }
     }
     return items.isEmpty ? ["Maintenance improvements."] : items

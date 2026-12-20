@@ -81,7 +81,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - name: Compile release planner
-        run: swiftc -parse-as-library Tools/Release.swift -o "$RUNNER_TEMP/release"
+        run: swiftc -parse-as-library Tools/ReleaseTitle.swift Tools/Release.swift -o "$RUNNER_TEMP/release"
       - name: Find the PR merged by this push
         if: github.event_name == 'push'
         id: lookup
@@ -151,7 +151,7 @@ jobs:
             echo "version=0.0.0" >> "$GITHUB_OUTPUT"
           else
             git merge-base --is-ancestor "$REVISION" origin/main
-            swiftc -parse-as-library Tools/Release.swift -o "$RUNNER_TEMP/release"
+            swiftc -parse-as-library Tools/ReleaseTitle.swift Tools/Release.swift -o "$RUNNER_TEMP/release"
             "$RUNNER_TEMP/release" plan >> "$GITHUB_OUTPUT"
           fi
 
@@ -196,7 +196,7 @@ jobs:
               exit 1
             fi
           fi
-          swiftc -parse-as-library Tools/UpdateFeed.swift -o "$RUNNER_TEMP/update-feed"
+          swiftc -parse-as-library Tools/ReleaseTitle.swift Tools/UpdateFeed.swift -o "$RUNNER_TEMP/update-feed"
           git log --first-parent '--format=%s%x00%b%x00' "$TAG..HEAD" |
             "$RUNNER_TEMP/update-feed" notes > "$RUNNER_TEMP/uttr.html"
 
@@ -326,10 +326,10 @@ jobs:
           SHA: ${{ needs.build.outputs.sha256 }}
           FEED_SHA: ${{ needs.build.outputs.feed_sha }}
         run: |
+          swiftc -parse-as-library Tools/ReleaseTitle.swift Tools/UpdateFeed.swift -o "$RUNNER_TEMP/update-feed"
           cd "$RUNNER_TEMP/package"
           echo "$SHA  uttr.zip" | sha256sum --check
           echo "$FEED_SHA  appcast.xml" | sha256sum --check
-          swiftc -parse-as-library "$GITHUB_WORKSPACE/Tools/UpdateFeed.swift" -o "$RUNNER_TEMP/update-feed"
           "$RUNNER_TEMP/update-feed" extract < appcast.xml > notes.md
 
       - name: Recheck release state before tagging
@@ -341,7 +341,7 @@ jobs:
             echo "::error::Published release changed during build. Review releases before retrying."
             exit 1
           fi
-          swiftc -parse-as-library Tools/Release.swift -o "$RUNNER_TEMP/release"
+          swiftc -parse-as-library Tools/ReleaseTitle.swift Tools/Release.swift -o "$RUNNER_TEMP/release"
           "$RUNNER_TEMP/release" verify
 
       - name: Include all merged PRs in GitHub notes
