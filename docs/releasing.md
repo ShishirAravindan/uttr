@@ -87,13 +87,13 @@ other branch and for a version whose tag already exists.
    architecture and signature.
 4. **Package:** use ditto to create `uttr.zip`. [Verify the extracted app](../Tools/verify-release.sh)
    against the stable v0.7.0 signing requirement, version and build number.
-   Retain the ZIP and SHA256 for three days as `release-<commit>-<attempt>`.
+   Retain the ZIP, SHA256 and signed feed for three days as `release-<commit>-<attempt>`.
    A deliberate certificate rotation requires reviewing the pinned requirement.
 5. **Tag:** the separate Ubuntu publish job downloads the package, checks its
    SHA256 against the build output, names the release `uttr vX.Y.Z: <title>`
    and pushes the `vX.Y.Z` tag at the selected commit.
 6. **Publish:** create a [GitHub Release](https://github.com/ShishirAravindan/uttr/releases)
-   with the release name, the ZIP, installation instructions, and hash.
+   with the release name, ZIP, appcast, installation instructions and hash.
 7. **Update the tap:** check out `ShishirAravindan/homebrew-tap`, update
    `Casks/uttr.rb` with the version/hash, and open a `bump/uttr-v…` PR there,
    titled with the release name.
@@ -114,7 +114,7 @@ content hash, which changes with every build. Verify fails if a signed build's
 requirement still names a content hash. Developer ID with notarization would
 also remove the first-launch Gatekeeper step, but costs $99 a year.
 
-The workflow reads two repository secrets:
+App signing uses two repository secrets:
 
 | Secret | Contents |
 |---|---|
@@ -139,6 +139,58 @@ key usage (Code Signing). Then, in
 `/System/Library/CoreServices/Applications/Keychain Access.app`, select the
 certificate under **My Certificates** and choose **File → Export Items…** as a
 `.p12`.
+
+## Sparkle update signing
+
+The macOS certificate signs the app and its helpers. A separate Ed25519 key
+signs the final ZIP. Every configured Release embeds the public half. Sparkle
+reads the signature and version from the [latest appcast](https://github.com/ShishirAravindan/uttr/releases/latest/download/appcast.xml).
+The ZIP URL names an exact tag, so a later release cannot change that download.
+
+### One-time setup
+
+1. Resolve packages with `Tools/build.sh -c Release --derived-data "$dir"`
+   where `dir` is a temporary directory. Run the following in Terminal on
+   the maintainer's Mac, signed into the owner account through `gh`.
+
+   ```bash
+   umask 077
+   keys="$dir/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys"
+   "$keys" --account io.github.Rakk301.uttr
+   backup="$(mktemp -d)/uttr-sparkle.key"
+   "$keys" --account io.github.Rakk301.uttr -x "$backup"
+   echo "$backup"
+   ```
+
+2. Approve the Keychain prompts and store the exported file as an encrypted
+   attachment in a password manager. Verify you can retrieve it. Keep the
+   Keychain original. Never paste the key into chat or a tracked file.
+3. Check the repository Actions secrets first. Only if the secret
+   is missing, use the command below. Delete the temporary export afterwards.
+
+To recover a lost GitHub secret, restore the **same** key with
+`gh secret set SPARKLE_PRIVATE_KEY -R ShishirAravindan/uttr < "$backup"`.
+To restore an empty Keychain account, use Sparkle's `generate_keys --account
+io.github.Rakk301.uttr -f "$backup"`. If all copies are lost, pause releases
+and plan a recovery or manual reinstall. Generating an unrelated key can break
+the update path. The workflow checks continuity against the previous app
+after the initial transition from v0.7.0.
+
+### Publication
+
+The optional `changes` dispatch input takes plain text, one change per line.
+The first update-enabled release defaults to an explanation of the updater.
+Later releases use changes from first-parent titles since the last published
+tag. Review those titles and override the summary when needed.
+The feed embeds escaped list items. GitHub adds installation instructions
+and a checksum to the same summary.
+
+Rehearsals create a disposable key and verify the feed against the rehearsal
+ZIP. They cannot validate the production secret. The workflow checks for a
+higher build number than the latest published app and stages both files in
+a draft before publishing. After release, check that the latest feed resolves
+to the new build and the tagged ZIP. Keep the first cask update available to
+users of older versions before enabling Homebrew's `auto_updates true`.
 
 ## Maintainer Review
 
@@ -166,7 +218,7 @@ the release (including drafts) and the tap PRs before retrying.
   Verify the remote tag points to the run's commit. Download its exact
   `release-<commit>-<attempt>` artifact. Verify the ZIP as above using the tagged
   version without the v, the original run number and the summary hash.
-  Finish the draft or create the release against the existing tag with that ZIP,
+  Finish the draft or create the release against the existing tag with that ZIP and matching appcast,
   original title, installation notes and SHA256. Stop if the artifact expired
   or any check disagrees. Never move the tag or substitute a rehearsal.
 - **Release published, tap missing.** Download the published ZIP, verify its

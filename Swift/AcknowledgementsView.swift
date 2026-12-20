@@ -17,6 +17,8 @@ struct AcknowledgementsView: View {
                 url: URL(string: "https://github.com/ml-explore/mlx-swift")!),
         Project(name: "MLX Audio Swift", maker: "Prince Canuma", license: "MIT",
                 url: URL(string: "https://github.com/Blaizzy/mlx-audio-swift")!),
+        Project(name: "Sparkle", maker: "Sparkle Project", license: "MIT",
+                url: URL(string: "https://github.com/sparkle-project/Sparkle")!),
         Project(name: "Swift Hugging Face", maker: "Hugging Face", license: "Apache 2.0",
                 url: URL(string: "https://github.com/huggingface/swift-huggingface")!),
         Project(name: "Yams", maker: "JP Simard", license: "MIT",

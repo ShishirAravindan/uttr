@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct SettingsTabView: View {
+    #if !DEBUG
+    @ObservedObject private var updates = AppUpdates.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #endif
     @ObservedObject var settings: SettingsManager
     @ObservedObject var permissions: PermissionManager
     @ObservedObject var voices: ReadAloudVoices
@@ -474,28 +478,62 @@ struct SettingsTabView: View {
                         Text("Version \(appVersion)")
                             .font(.system(size: 12))
                             .foregroundColor(.textSecondary(for: scheme))
-                        Link(destination: URL(string: "https://github.com/ShishirAravindan/uttr")!) {
-                            HStack(spacing: 4) {
-                                Text("GitHub repository")
-                                Image(systemName: "arrow.up.right")
-                                    .font(.system(size: 9))
-                            }
-                            .font(.system(size: 11))
-                            .foregroundColor(.accentLink(for: scheme))
+                        HStack(spacing: 8) {
+                            Link("GitHub ↗", destination: URL(string: "https://github.com/ShishirAravindan/uttr")!)
+                                .accessibilityLabel("Open the uttr repository on GitHub")
+                            Button("Acknowledgements") { showAcknowledgements = true }
+                                .help("Open-source projects uttr is built on")
                         }
+                        .font(.system(size: 11))
+                        .foregroundColor(.accentLink(for: scheme))
                         .buttonStyle(.plain)
-                        .help("github.com/ShishirAravindan/uttr")
-                        .accessibilityLabel("Open the uttr repository on GitHub")
-                        Button("Acknowledgements") { showAcknowledgements = true }
-                            .font(.system(size: 11))
-                            .foregroundColor(.accentLink(for: scheme))
-                            .buttonStyle(.plain)
-                            .help("Open-source projects uttr is built on")
                     }
+                    #if !DEBUG
+                    if updates.available {
+                        Spacer(minLength: 0)
+                        Button(action: updates.check) {
+                            HStack(spacing: 5) {
+                                ZStack {
+                                    if updates.checking {
+                                        ProgressView().controlSize(.mini)
+                                    } else {
+                                        Image(systemName: "arrow.clockwise")
+                                    }
+                                }
+                                .frame(width: 14, height: 14)
+                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: updates.checking)
+                                Text(updates.checking ? "Checking…" : "Check for Updates…")
+                            }
+                        }
+                        .controlSize(.small)
+                        .disabled(!updates.canCheck)
+                    }
+                    #endif
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 18)
                 .padding(.horizontal, 16)
+                #if !DEBUG
+                if updates.available {
+                    RowDivider(scheme: scheme)
+                    Toggle(isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Automatically check for updates")
+                                .font(.system(size: 13))
+                                .foregroundColor(.textPrimary(for: scheme))
+                            Text("Check GitHub periodically. You choose when to download and install.")
+                                .font(.system(size: 11))
+                                .foregroundColor(.textTertiary(for: scheme))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .padding(.vertical, 12)
+                    .padding(.horizontal, 16)
+                }
+                #endif
             }
         }
         .sheet(isPresented: $showAcknowledgements) { AcknowledgementsView() }

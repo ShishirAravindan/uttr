@@ -13,6 +13,19 @@ The app is not notarized. To open it:
 3. Click **Open Anyway**
 4. Click **Open** in the confirmation dialog
 
+## Updating uttr
+
+Choose **Check for Updates…** in Settings → About, or from the uttr app menu
+while Settings or History is open. Automatic checks are optional. Even with
+them enabled, you decide when to download and install. Checks can wait for
+dictation and paste to finish. If a check fails, reconnect and try again.
+
+If the control is missing, check whether you're using Debug, a local build
+without an update key, or v0.7.0 or earlier. For older releases, upgrade once
+with `brew upgrade --cask uttr` or replace the app with the latest GitHub ZIP.
+Move the app into Applications before opening it. If an update reports a
+signature error, keep the current installation and report the affected version.
+
 ## Permission Issues
 
 ### Global hotkey not working

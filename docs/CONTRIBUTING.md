@@ -71,7 +71,14 @@ a commit body explaining why the guidance is needed.
 
 ## Architecture Guidelines
 
-uttr is a single-tier Swift app. All transcription runs in-process via FluidAudio on the Neural Engine. There is no server tier, no Python, and no network communication after the initial model download.
+uttr is a single-tier Swift app. All transcription runs in-process via FluidAudio on the Neural Engine. The app has no server tier. Model downloads, optional local cleanup and update checks have separate network behavior.
+
+In a configured Release build, a manual check or an opted-in periodic check
+fetches release metadata from GitHub and its release asset servers. Requests
+include the app and Sparkle versions, standard HTTP headers and the network
+address seen by the server. Profiling and automatic downloads are disabled.
+No dictation, history, audio or document content goes to the update service.
+Debug builds do not start the updater.
 
 See [Architecture](architecture.md) for the full component map.
 

@@ -65,6 +65,7 @@ task owned by `AppDelegate`.
 | File under `Swift/` | Responsibility |
 |--------------------|----------------|
 | `uttr.swift` | App lifecycle, component wiring, windows |
+| `AppUpdates.swift` | Release-only Sparkle controller, consent and coordination with foreground and background actions |
 | `Coordination/ActionPolicy.swift`, `Coordination/ActionCoordinator.swift`, `Coordination/MenuBarFeedback.swift` | Action state, the priority-based policy, run ownership and delivery checks, and the menu-bar/sound feedback driven from state |
 | `AudioRecorder.swift` | AVAudioEngine capture to a native-format temporary WAV; interruption reporting |
 | `AudioDeviceManager.swift` | Core Audio input enumeration and UID → runtime device ID lookup |

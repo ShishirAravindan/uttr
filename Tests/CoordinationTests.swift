@@ -11,6 +11,7 @@ struct CoordinationTests {
         checkTable()
         await checkDictation()
         await checkRecordingOverTranscribing()
+        await checkIdleAfterBackgroundPaste()
         await checkRecordingOverCleaning()
         await checkFocusChange()
         await checkReadAloud()
@@ -186,6 +187,28 @@ extension CoordinationTests {
         precondition(h.coordinator.state == .capturing)
         precondition(h.feedback.renders.last == .recording, "icon stays on the recording")
         precondition(h.feedback.reports.last == .init(.success, flash: false), "no flash over a recording")
+    }
+
+    @MainActor
+    static func checkIdleAfterBackgroundPaste() async {
+        let h = Harness()
+        var events: [Bool] = []
+        h.coordinator.onIdleChanged = { events.append($0) }
+        for _ in 0..<2 {
+            h.coordinator.request(.toggleRecord)
+            h.coordinator.request(.toggleRecord)
+            await settle()
+        }
+        h.transcriptions[1].open(.success("second"))
+        await settle()
+        precondition(h.coordinator.state == .idle && events == [false])
+        h.holdPastes = true
+        h.transcriptions[0].open(.success("first"))
+        await settle()
+        precondition(events == [false], "still waiting for the earlier paste")
+        h.releasePaste()
+        await settle()
+        precondition(events == [false, true] && h.pastes == ["second", "first"])
     }
 
     /// Recording during cleanup delivers the transcript as it was, then records.
