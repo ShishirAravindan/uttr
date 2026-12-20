@@ -82,7 +82,13 @@ jobs:
           persist-credentials: false
       - name: Check release request
         id: request
-        run: python3 Tools/release.py decide
+        run: |
+          swift --version
+          swiftc -parse-as-library Tools/Release.swift -o "$RUNNER_TEMP/release"
+          "$RUNNER_TEMP/release" decide >> "$GITHUB_OUTPUT"
+      - name: Exercise release tools on Linux
+        if: inputs.dry_run
+        run: Tools/test.sh update-feed release
 
   build:
     needs: decision
@@ -122,7 +128,8 @@ jobs:
             echo "version=0.0.0" >> "$GITHUB_OUTPUT"
           else
             git merge-base --is-ancestor "$REVISION" origin/main
-            python3 Tools/release.py plan
+            swiftc -parse-as-library Tools/Release.swift -o "$RUNNER_TEMP/release"
+            "$RUNNER_TEMP/release" plan >> "$GITHUB_OUTPUT"
           fi
 
       - name: Setup Xcode
@@ -311,7 +318,8 @@ jobs:
             echo "::error::Published release changed during build. Review releases before retrying."
             exit 1
           fi
-          python3 Tools/release.py verify
+          swiftc -parse-as-library Tools/Release.swift -o "$RUNNER_TEMP/release"
+          "$RUNNER_TEMP/release" verify
 
       - name: Include all merged PRs in GitHub notes
         env:
