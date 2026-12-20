@@ -7,36 +7,62 @@ struct ReleaseError: Error, CustomStringConvertible {
 
 enum Bump: String, CaseIterable, Decodable { case major, minor, patch }
 
+struct Label: Decodable { let name: String }
+
+func releaseBump(_ names: [String]) throws -> Bump? {
+    let labels = names.filter { $0.lowercased().hasPrefix("release:") }
+    if labels.isEmpty { return nil }
+    guard labels.count == 1, let bump = Bump.allCases.first(where: { labels[0] == "release:" + $0.rawValue })
+    else { throw ReleaseError("Choose one release label (release:patch, release:minor or release:major)") }
+    return bump
+}
+
 struct Event: Decodable {
     struct Inputs: Decodable {
         let bump: Bump?
         let version, title: String?
     }
-    struct PullRequest: Decodable {
-        struct Base: Decodable { let ref: String }
-        struct Label: Decodable { let name: String }
-        let base: Base
-        let labels: [Label]
-        let merged: Bool?
-        let merge_commit_sha, title: String?
-    }
-    let action: String?
+    struct Review: Decodable { let labels: [Label] }
     let inputs: Inputs?
-    let pull_request: PullRequest?
+    let pull_request: Review?
+}
 
-    func decision(sha: String) throws -> (Bump, String)? {
-        guard let pr = pull_request else { return (inputs?.bump ?? .patch, sha) }
-        let closed = action == "closed"
-        guard pr.base.ref == "main", !closed || pr.merged == true else { return nil }
-        let labels = pr.labels.map(\.name).filter { $0.lowercased().hasPrefix("release:") }
-        if labels.isEmpty { return nil }
-        guard labels.count == 1, let bump = Bump.allCases.first(where: { labels[0] == "release:" + $0.rawValue })
-        else { throw ReleaseError("Choose one release label (release:patch, release:minor or release:major)") }
-        guard closed else { return nil }
-        guard let revision = pr.merge_commit_sha, revision.count == 40,
-              revision.range(of: "^[a-f0-9]{40}$", options: .regularExpression) != nil
-        else { throw ReleaseError("Merged commit missing. Review the merge and dispatch manually.") }
-        return (bump, revision)
+struct MergedPR: Decodable {
+    struct Base: Decodable { let ref: String }
+    let number: Int
+    let base: Base
+    let merged_at, merge_commit_sha: String?
+    let title: String
+
+    static func match(_ pulls: [MergedPR], branch: String, sha: String) throws -> MergedPR {
+        let matches = pulls.filter { $0.base.ref == branch && $0.merged_at != nil && $0.merge_commit_sha == sha }
+        guard matches.count == 1, let pr = matches.first else {
+            throw ReleaseError("Expected exactly one merged PR for \(sha) on \(branch). Check the merge before retrying.")
+        }
+        return pr
+    }
+}
+
+struct IssueEvent: Decodable {
+    let event: String
+    let label: Label?
+    let commit_id: String?
+
+    // Replay in GitHub timeline order, even when two events share a timestamp.
+    static func bump(at sha: String, events: [IssueEvent]) throws -> Bump? {
+        var labels = Set<String>()
+        for entry in events {
+            switch entry.event {
+            case "labeled", "unlabeled":
+                guard let name = entry.label?.name else { throw ReleaseError("Missing label in PR history") }
+                if entry.event == "labeled" { labels.insert(name) } else { labels.remove(name) }
+            case "merged":
+                guard entry.commit_id == sha else { throw ReleaseError("PR history does not match pushed commit") }
+                return try releaseBump(Array(labels))
+            default: continue
+            }
+        }
+        throw ReleaseError("Missing merge event. Retry when GitHub has recorded the merge.")
     }
 }
 
@@ -110,11 +136,31 @@ struct Release {
         let command = CommandLine.arguments[1]
         let data = try Data(contentsOf: URL(fileURLWithPath: env["GITHUB_EVENT_PATH"]!))
         let event = try JSONDecoder().decode(Event.self, from: data)
-        if command == "decide" {
-            if let (bump, revision) = try event.decision(sha: env["GITHUB_SHA"]!) {
-                print("bump=\(bump.rawValue)\nrevision=\(revision)")
+        let sha = env["GITHUB_SHA"]!
+        switch (command, env["GITHUB_EVENT_NAME"]) {
+        case ("labels", "pull_request"):
+            guard let review = event.pull_request else { throw ReleaseError("Missing PR") }
+            _ = try releaseBump(review.labels.map(\.name))
+            return
+        case ("dispatch", "workflow_dispatch"):
+            print("bump=\(event.inputs?.bump ?? .patch)\nrevision=\(sha)")
+            return
+        case ("lookup", "push"):
+            let pages = try JSONDecoder().decode([[MergedPR]].self, from: FileHandle.standardInput.readDataToEndOfFile())
+            let pr = try MergedPR.match(pages.flatMap { $0 }, branch: env["GITHUB_REF_NAME"]!, sha: sha)
+            print("number=\(pr.number)")
+            print("title=" + pr.title.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+            return
+        case ("decide", "push"):
+            let pages = try JSONDecoder().decode([[IssueEvent]].self, from: FileHandle.standardInput.readDataToEndOfFile())
+            if let bump = try IssueEvent.bump(at: sha, events: pages.flatMap { $0 }) {
+                print("bump=\(bump)\nrevision=\(sha)")
+            } else {
+                fputs("No release label at merge. Skipping publication.\n", stderr)
             }
             return
+        case ("plan", _), ("verify", _): break
+        default: throw ReleaseError("Unexpected release command or event")
         }
         let previous = env["PREVIOUS"]!
         try checkHistory(previous, git("rev-parse", "HEAD"))
@@ -123,7 +169,7 @@ struct Release {
             throw ReleaseError("Invalid release request")
         }
         let tag = try nextTag(previous, bump, override: event.inputs?.version ?? "")
-        var title = event.pull_request?.title ?? event.inputs?.title ?? ""
+        var title = event.inputs?.title ?? env["PR_TITLE"] ?? ""
         if title.isEmpty {
             let body = try git("log", "--first-parent", "--merges", "--grep=^Merge pull request ",
                                "-1", "--format=%b", "HEAD")
