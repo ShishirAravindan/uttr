@@ -57,6 +57,11 @@ struct ReleaseTests {
     }
 
     static func history() throws {
+        // A pre-push hook in a linked worktree exports GIT_DIR. Never let
+        // fixture setup reinitialize or tag the checkout that invoked us.
+        for key in ProcessInfo.processInfo.environment.keys where key.hasPrefix("GIT_") {
+            unsetenv(key)
+        }
         let files = FileManager.default
         let original = files.currentDirectoryPath
         let directory = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -66,7 +71,9 @@ struct ReleaseTests {
             try? files.removeItem(at: directory)
         }
         precondition(files.changeCurrentDirectoryPath(directory.path))
-        try git("init", "-q")
+        try git("init", "-q", directory.path)
+        let root = try git("rev-parse", "--show-toplevel")
+        precondition(URL(fileURLWithPath: root).resolvingSymlinksInPath().path == directory.resolvingSymlinksInPath().path)
         func commit(_ title: String) throws -> String {
             try git("-c", "user.name=Fixture", "-c", "user.email=test@example.com", "-c", "commit.gpgSign=false",
                     "commit", "--allow-empty", "-qm", title)
