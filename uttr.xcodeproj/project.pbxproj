@@ -32,7 +32,6 @@
 		6AF2A0042E9B000000000001 /* FluidAudioProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF2A0032E9B000000000001 /* FluidAudioProvider.swift */; };
 		AA1100022E9B000000000001 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100012E9B000000000001 /* DesignTokens.swift */; };
 		AA1100042E9B000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA1100032E9B000000000001 /* Assets.xcassets */; };
-		AA1200042E9B000000000001 /* Sparkle-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = AA1200032E9B000000000001 /* Sparkle-LICENSE.txt */; };
 		AB1300022E9B000000000001 /* AudioDeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1300012E9B000000000001 /* AudioDeviceManager.swift */; };
 		AE1600022E9B000000000001 /* TextCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1600012E9B000000000001 /* TextCleanup.swift */; };
 		AE1600122E9B000000000001 /* AppleCleanupBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1600112E9B000000000001 /* AppleCleanupBackend.swift */; };
@@ -90,7 +89,6 @@
 		6AF2A0032E9B000000000001 /* FluidAudioProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FluidAudioProvider.swift; path = Swift/Transcription/FluidAudioProvider.swift; sourceTree = "<group>"; };
 		AA1100012E9B000000000001 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DesignTokens.swift; path = Swift/Design/DesignTokens.swift; sourceTree = "<group>"; };
 		AA1100032E9B000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		AA1200032E9B000000000001 /* Sparkle-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Sparkle-LICENSE.txt; sourceTree = "<group>"; };
 		AB1300012E9B000000000001 /* AudioDeviceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AudioDeviceManager.swift; path = Swift/AudioDeviceManager.swift; sourceTree = "<group>"; };
 		AE1600012E9B000000000001 /* TextCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TextCleanup.swift; path = Swift/Cleanup/TextCleanup.swift; sourceTree = "<group>"; };
 		AE1600112E9B000000000001 /* AppleCleanupBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleCleanupBackend.swift; path = Swift/Cleanup/AppleCleanupBackend.swift; sourceTree = "<group>"; };
@@ -189,7 +187,6 @@
 				6AF2A0032E9B000000000001 /* FluidAudioProvider.swift */,
 				AA1100012E9B000000000001 /* DesignTokens.swift */,
 				AA1100032E9B000000000001 /* Assets.xcassets */,
-				AA1200032E9B000000000001 /* Sparkle-LICENSE.txt */,
 			);
 			sourceTree = "<group>";
 		};
@@ -279,7 +276,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA1100042E9B000000000001 /* Assets.xcassets in Resources */,
-				AA1200042E9B000000000001 /* Sparkle-LICENSE.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

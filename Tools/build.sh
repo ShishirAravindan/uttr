@@ -322,6 +322,9 @@ sign_app() {
     while IFS= read -r -d '' code; do
         codesign "${args[@]}" "$code" || return
     done < <(find "$app/Contents/Frameworks" -name '*.dylib' -print0 2>/dev/null)
+    # Ship the notice from the exact package version being signed.
+    cp "$DERIVED_DATA/SourcePackages/artifacts/sparkle/Sparkle/LICENSE" \
+        "$app/Contents/Resources/Sparkle-LICENSE.txt" || return
     local framework="$app/Contents/Frameworks/Sparkle.framework"
     local version="$framework/Versions/Current"
     for code in "$version/Autoupdate" "$version/Updater.app" "$version"/XPCServices/*.xpc "$framework"; do
