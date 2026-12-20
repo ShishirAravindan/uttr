@@ -80,8 +80,20 @@ struct ReleaseTests {
             return try git("rev-parse", "HEAD")
         }
         let start = try commit("start")
-        let first = try commit("first")
-        let second = try commit("second")
+        let branch = try git("branch", "--show-current")
+        func merge(_ topic: String, _ message: String) throws -> String {
+            try git("checkout", "-qb", topic)
+            _ = try commit("implementation detail")
+            try git("checkout", "-q", branch)
+            try git("-c", "user.name=Fixture", "-c", "user.email=test@example.com", "-c", "commit.gpgSign=false",
+                    "merge", "--no-ff", "-qm", message, topic)
+            return try git("rev-parse", "HEAD")
+        }
+        let first = try merge("first", "Merge pull request #1 from owner/first\n\nfeat: add updates\n\nDetails")
+        let second = try merge("second", "fix(ui): preserve preferences (#2)")
+        let titles = try [start, first, second].map { try latestMergeTitle(at: $0) }
+        precondition(titles == ["", "feat: add updates", "fix(ui): preserve preferences"])
+        precondition(releaseName("v0.8.1", titles[2]) == "uttr v0.8.1: Preserve preferences")
         try git("tag", "v0.7.0", start)
         try checkHistory("v0.7.0", first)
         try git("tag", "v0.8.0", first)
