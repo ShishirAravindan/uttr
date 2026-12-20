@@ -64,16 +64,21 @@ if they are missing. Only maintainers should apply them.
 | `release:minor` | Increment the minor number and reset patch |
 | `release:major` | Increment the major number and reset minor and patch |
 
-The Release labels job checks opened, reopened and relabeled PRs using
-the base branch workflow. It checks again on close. Multiple or unknown
-`release:` labels fail the check. Fix them before merge. Closing without
-merging does nothing. Adding a label after merge does not dispatch a release.
+The read-only Release labels workflow checks PRs on open, reopen, new commits
+and label changes. It has no signing or publishing steps. Fix conflicting or
+unknown release labels before merging.
 
-The selected merge commit supplies the source and the triggering PR supplies
-the title. GitHub release notes include PRs merged since the last published
-tag, even if they had no release label. The updater gets a shorter summary.
-Only the trusted base is checked out during review. Signing runs against
-the merged commit after confirming it belongs to main.
+Use a merge commit. On a push to main, Release looks up the merged PR for
+the exact pushed commit and replays its label changes up to the merge event.
+Adding or removing a label after merge has no effect. A single-parent push,
+including a squash or rebase, skips publication. Only the tip of a push is
+evaluated. A missing or ambiguous PR association or incomplete merge history
+stops the workflow before signing. Check the PR and retry the failed job if
+GitHub was still recording the merge.
+
+The merged PR supplies the release title. GitHub notes include PRs merged
+since the last published tag, even if they had no release label. The updater
+gets a shorter summary.
 
 ### Manual fallback
 

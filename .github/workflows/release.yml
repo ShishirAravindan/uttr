@@ -1,11 +1,8 @@
 name: Release
 
 on:
-  # Only read event metadata and the trusted base during review. Never
-  # check out a PR head in this workflow, including on label changes.
-  pull_request_target:
+  push:
     branches: [main]
-    types: [opened, reopened, labeled, unlabeled, closed]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -38,10 +35,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: >-
-    ${{ (inputs.dry_run || (github.event_name == 'pull_request_target' &&
-    (!github.event.pull_request.merged || !contains(join(github.event.pull_request.labels.*.name, ','), 'release:'))))
-    && format('review-{0}', github.run_id) || 'release' }}
+  group: ${{ inputs.dry_run && format('review-{0}', github.run_id) || 'release' }}
   queue: max
 
 env:
@@ -49,9 +43,14 @@ env:
 
 jobs:
   decision:
-    name: Release labels
+    name: Resolve release request
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
     runs-on: ubuntu-latest
     outputs:
+      title: ${{ steps.lookup.outputs.title }}
       bump: ${{ steps.request.outputs.bump }}
       revision: ${{ steps.request.outputs.revision }}
     steps:
@@ -80,12 +79,35 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+          fetch-depth: 2
+      - name: Compile release planner
+        run: swiftc -parse-as-library Tools/Release.swift -o "$RUNNER_TEMP/release"
+      - name: Find the PR merged by this push
+        if: github.event_name == 'push'
+        id: lookup
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! git rev-parse --verify --quiet HEAD^2 >/dev/null; then
+            echo "Direct push without a merge commit. Skipping publication."
+            exit 0
+          fi
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+            "$RUNNER_TEMP/release" lookup >> "$GITHUB_OUTPUT"
       - name: Check release request
         id: request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.lookup.outputs.number }}
         run: |
-          swift --version
-          swiftc -parse-as-library Tools/Release.swift -o "$RUNNER_TEMP/release"
-          "$RUNNER_TEMP/release" decide >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            "$RUNNER_TEMP/release" dispatch >> "$GITHUB_OUTPUT"
+          elif [[ -n "$PR_NUMBER" ]]; then
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/events" |
+              "$RUNNER_TEMP/release" decide >> "$GITHUB_OUTPUT"
+          fi
       - name: Exercise release tools on Linux
         if: inputs.dry_run
         run: Tools/test.sh update-feed release
@@ -119,6 +141,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
           BUMP: ${{ needs.decision.outputs.bump }}
+          PR_TITLE: ${{ needs.decision.outputs.title }}
         run: |
           test "$(git rev-parse HEAD)" = "$REVISION"
           PREVIOUS=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)

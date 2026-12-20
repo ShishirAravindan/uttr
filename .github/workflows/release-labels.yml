@@ -1,0 +1,21 @@
+name: Release labels
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, labeled, unlabeled, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  labels:
+    name: Validate release labels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          swiftc -parse-as-library Tools/Release.swift -o "$RUNNER_TEMP/release"
+          "$RUNNER_TEMP/release" labels
