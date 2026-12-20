@@ -4,9 +4,8 @@ import Foundation
 struct ReleaseTests {
     static let sha = String(repeating: "a", count: 40)
 
-    static func event(_ labels: [String], action: String = "closed", merged: Bool = true, base: String = "main") -> Event {
-        Event(action: action, inputs: nil, pull_request: .init(base: .init(ref: base),
-            labels: labels.map { .init(name: $0) }, merged: merged, merge_commit_sha: sha, title: nil))
+    static func event(_ action: String, _ name: String) -> IssueEvent {
+        IssueEvent(event: action, label: Label(name: name), commit_id: nil)
     }
 
     static func rejects(_ run: () throws -> Void) throws {
@@ -15,25 +14,37 @@ struct ReleaseTests {
     }
 
     static func main() throws {
-        for payload in [event([]), event(["bug"]), event(["release:minor"], merged: false),
-                        event(["release:patch"], base: "other"), event(["release:major"], action: "labeled")] {
-            let result = try payload.decision(sha: "base")
+        let merge = IssueEvent(event: "merged", label: nil, commit_id: sha)
+        let minor = event("labeled", "release:minor")
+        let remove = event("unlabeled", "release:minor")
+        for events in [[merge], [event("labeled", "bug"), merge], [minor, remove, merge], [merge, minor]] {
+            let result = try IssueEvent.bump(at: sha, events: events)
             precondition(result == nil)
         }
         for (bump, expected) in [(Bump.patch, "v1.2.4"), (.minor, "v1.3.0"), (.major, "v2.0.0")] {
-            let result = try event(["bug", "release:" + bump.rawValue]).decision(sha: "base")
-            precondition(result?.0 == bump && result?.1 == sha)
+            let label = event("labeled", "release:" + bump.rawValue)
+            let result = try IssueEvent.bump(at: sha, events: [minor, remove, label, merge, remove])
+            precondition(result == bump)
             let tag = try nextTag("v1.2.3", bump)
             precondition(tag == expected)
         }
-        for action in ["labeled", "closed"] {
-            for labels in [["release:typo"], ["release:minor", "release:major"]] {
-                try rejects { _ = try event(labels, action: action).decision(sha: "base") }
-            }
+        for labels in [["release:typo"], ["release:minor", "release:major"], ["Release:minor"]] {
+            try rejects { _ = try releaseBump(labels) }
+            try rejects { _ = try IssueEvent.bump(at: sha, events: labels.map { event("labeled", $0) } + [merge]) }
         }
+        try rejects { _ = try IssueEvent.bump(at: sha, events: [minor]) }
+        try rejects { _ = try IssueEvent.bump(at: "wrong", events: [minor, merge]) }
+        let pr = MergedPR(number: 10, base: .init(ref: "main"), merged_at: "today", merge_commit_sha: sha, title: "Update")
+        let open = MergedPR(number: 11, base: pr.base, merged_at: nil, merge_commit_sha: sha, title: "Other")
+        let match = try MergedPR.match([open, pr], branch: "main", sha: sha)
+        precondition(match.number == 10)
+        for pulls in [[], [open], [pr, pr]] {
+            try rejects { _ = try MergedPR.match(pulls, branch: "main", sha: sha) }
+        }
+        try rejects { _ = try MergedPR.match([pr], branch: "other", sha: sha) }
+        try rejects { _ = try MergedPR.match([pr], branch: "main", sha: "stale") }
         let manual = try JSONDecoder().decode(Event.self, from: Data(#"{"inputs":{"bump":"minor"}}"#.utf8))
-        let request = try manual.decision(sha: "main")
-        precondition(request?.0 == .minor && request?.1 == "main")
+        precondition(manual.inputs?.bump == .minor)
         let exact = try nextTag("v1.2.3", .minor, override: "3.0.0")
         precondition(exact == "v3.0.0")
         for bad in ["1.2.3", "v0.9.9", "v1.04.0", "v2"] {
