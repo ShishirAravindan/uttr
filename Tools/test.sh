@@ -1,12 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
-TESTS=(logger history cleanup local-cleanup clipboard selection speech speech-pipeline expressive-speech coordination update-feed)
+TESTS=(logger history cleanup local-cleanup clipboard selection speech speech-pipeline expressive-speech coordination update-feed release)
 
 # Prints the source or swiftc arguments for one test.
 test_sources() {
     case $1 in
         update-feed) echo Tests/update_feed.py ;;
+        release) echo Tests/release.py ;;
         logger)
             echo Swift/Logger.swift Tests/LoggerTests.swift ;;
         history)
@@ -43,8 +44,8 @@ test_sources() {
 
 run_test() {
     local name=$1 bin="$WORK/uttr-$1-tests"
-    if [ "$name" = update-feed ]; then
-        python3 Tests/update_feed.py
+    if [ "$name" = update-feed ] || [ "$name" = release ]; then
+        python3 "$(test_sources "$name")"
         return $?
     fi
     # shellcheck disable=SC2046
