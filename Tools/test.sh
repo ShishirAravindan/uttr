@@ -6,8 +6,8 @@ TESTS=(logger history cleanup local-cleanup clipboard selection speech speech-pi
 # Prints the source or swiftc arguments for one test.
 test_sources() {
     case $1 in
-        update-feed) echo Tests/update_feed.py ;;
         release) echo Tests/release.py ;;
+        update-feed) echo -parse-as-library -DTESTING Tools/UpdateFeed.swift Tests/UpdateFeedTests.swift ;;
         logger)
             echo Swift/Logger.swift Tests/LoggerTests.swift ;;
         history)
@@ -17,7 +17,7 @@ test_sources() {
                 Tests/CleanupEngineTests.swift ;;
         local-cleanup)
             echo -parse-as-library Swift/Logger.swift Swift/Cleanup/TextCleanup.swift Swift/Cleanup/LocalCleanupBackend.swift \
-                Tests/LocalCleanupTests.swift ;;
+                Tests/LocalCleanupStub.swift Tests/LocalCleanupTests.swift ;;
         clipboard)
             echo Swift/ClipboardTransaction.swift Tests/ClipboardTests.swift ;;
         selection)
@@ -44,17 +44,10 @@ test_sources() {
 
 run_test() {
     local name=$1 bin="$WORK/uttr-$1-tests"
-    if [ "$name" = update-feed ] || [ "$name" = release ]; then
-        python3 "$(test_sources "$name")"
-        return $?
-    fi
+    if [ "$name" = release ]; then python3 Tests/release.py; return $?; fi
     # shellcheck disable=SC2046
     swiftc $(test_sources "$name") -o "$bin" || return 1
-    if [ "$name" = local-cleanup ]; then
-        python3 Tests/local_cleanup_stub.py "$bin"
-    else
-        "$bin"
-    fi
+    "$bin"
 }
 
 usage() {

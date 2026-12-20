@@ -181,17 +181,19 @@ The ZIP URL names an exact tag, so a later release cannot change that download.
    the maintainer's Mac, signed into the owner account through `gh`.
 
    ```bash
-   Tools/setup-sparkle.sh "$dir/SourcePackages/artifacts/sparkle/Sparkle/bin"
+   umask 077
+   keys="$dir/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys"
+   "$keys" --account io.github.Rakk301.uttr
+   backup="$(mktemp -d)/uttr-sparkle.key"
+   "$keys" --account io.github.Rakk301.uttr -x "$backup"
+   echo "$backup"
    ```
 
-2. Approve the Keychain prompts. Sparkle's [generate_keys](https://sparkle-project.org/documentation/)
-   creates or reuses the key for account `io.github.Rakk301.uttr`. The helper
-   exports a temporary private key file. Save it in an encrypted password
-   manager as an attachment. Check that you can retrieve it before continuing.
-3. Type `upload` to put the exported key in the repository Actions secret
-   `SPARKLE_PRIVATE_KEY`. The helper removes the export on exit. Keep the
-   Keychain original and the independent backup. Never paste the key into
-   chat, a command argument or a tracked file.
+2. Approve the Keychain prompts and store the exported file as an encrypted
+   attachment in a password manager. Verify you can retrieve it. Keep the
+   Keychain original. Never paste the key into chat or a tracked file.
+3. Check the repository Actions secrets first. Only if the secret
+   is missing, use the command below. Delete the temporary export afterwards.
 
 To recover a lost GitHub secret, restore the **same** key with
 `gh secret set SPARKLE_PRIVATE_KEY -R ShishirAravindan/uttr < "$backup"`.
