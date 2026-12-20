@@ -168,8 +168,8 @@ File logs are under `~/Library/Logs/uttr/` for Release and
 ## Tests
 
 The tests use temporary files and do not launch the app or touch your history.
-The cleanup test runs the engine against a fake backend, with no model. They need
-only `swiftc` and `python3`:
+The local cleanup test uses a temporary loopback HTTP server. The tests need
+only the Swift compiler and macOS SDK:
 
 ```bash
 Tools/test.sh                 # all tests

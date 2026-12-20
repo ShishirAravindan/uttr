@@ -7,7 +7,9 @@ struct LocalCleanupTests {
             do { _ = try LocalCleanupClient(baseURL: url); fatalError("Accepted invalid URL: \(url)") }
             catch is LocalCleanupError { }
         }
-        let base = ProcessInfo.processInfo.environment["UTTR_TEST_SERVER"]!
+        let server = try LocalCleanupStub()
+        defer { server.listener.cancel() }
+        let base = server.start()
         let client = try LocalCleanupClient(baseURL: base)
         let models = try await client.models()
         precondition(models == ["chat-model"], "Only chat-capable model IDs are listed")

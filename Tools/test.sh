@@ -16,7 +16,7 @@ test_sources() {
                 Tests/CleanupEngineTests.swift ;;
         local-cleanup)
             echo -parse-as-library Swift/Logger.swift Swift/Cleanup/TextCleanup.swift Swift/Cleanup/LocalCleanupBackend.swift \
-                Tests/LocalCleanupTests.swift ;;
+                Tests/LocalCleanupStub.swift Tests/LocalCleanupTests.swift ;;
         clipboard)
             echo Swift/ClipboardTransaction.swift Tests/ClipboardTests.swift ;;
         selection)
@@ -45,11 +45,7 @@ run_test() {
     local name=$1 bin="$WORK/uttr-$1-tests"
     # shellcheck disable=SC2046
     swiftc $(test_sources "$name") -o "$bin" || return 1
-    if [ "$name" = local-cleanup ]; then
-        python3 Tests/local_cleanup_stub.py "$bin"
-    else
-        "$bin"
-    fi
+    "$bin"
 }
 
 usage() {
