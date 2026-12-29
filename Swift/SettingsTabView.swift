@@ -18,6 +18,8 @@ struct SettingsTabView: View {
     @State private var cleanupRefreshID = 0
     @State private var cleanupDiscoveryTask: Task<Void, Never>?
     @State private var settingsFileOpenFailed = false
+    @State private var logsMessage = ""
+    @State private var showLogsMessage = false
     @State private var removingModel: ExpressiveSpeechModel?
     @State private var showRemoveModel = false
     @State private var showAcknowledgements = false
@@ -462,8 +464,51 @@ struct SettingsTabView: View {
                         Button("OK", role: .cancel) {}
                     }
                 }
+                RowDivider(scheme: scheme)
+                SettingRow(label: "logs", scheme: scheme) {
+                    HStack(spacing: 8) {
+                        Button("Open in Console") { openLogsInConsole() }
+                        Button("Show in Finder") {
+                            guard let url = existingLogFile() else { return }
+                            NSWorkspace.shared.activateFileViewerSelecting([url])
+                        }
+                    }
+                    .help(LogWriter.shared.fileURL.path)
+                    .alert("Couldn’t open logs", isPresented: $showLogsMessage) {
+                        Button("OK", role: .cancel) {}
+                    } message: {
+                        Text(logsMessage)
+                    }
+                }
             }
         }
+    }
+
+    private func existingLogFile() -> URL? {
+        let url = LogWriter.shared.fileURL
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            reportLogsProblem("There’s no log file yet. uttr creates one the next time it launches.")
+            return nil
+        }
+        return url
+    }
+
+    private func openLogsInConsole() {
+        guard let url = existingLogFile() else { return }
+        guard let console = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Console") else {
+            reportLogsProblem("Console wasn’t found on this Mac.")
+            return
+        }
+        NSWorkspace.shared.open([url], withApplicationAt: console, configuration: .init()) { _, error in
+            guard let error else { return }
+            let message = error.localizedDescription
+            Task { @MainActor in reportLogsProblem(message) }
+        }
+    }
+
+    private func reportLogsProblem(_ message: String) {
+        logsMessage = message
+        showLogsMessage = true
     }
 
     private var aboutSection: some View {

@@ -40,7 +40,7 @@ final class LogWriter {
             .appendingPathComponent("transcriptions.log"))
     }()
 
-    private let fileURL: URL
+    let fileURL: URL
     private let lock = NSLock()
     private let formatter = DateFormatter()
     private var handle: FileHandle?
