@@ -20,6 +20,7 @@ struct SettingsTabView: View {
     @State private var settingsFileOpenFailed = false
     @State private var logsMessage = ""
     @State private var showLogsMessage = false
+    @State private var showReset = false
     @State private var removingModel: ExpressiveSpeechModel?
     @State private var showRemoveModel = false
     @State private var showAcknowledgements = false
@@ -41,6 +42,7 @@ struct SettingsTabView: View {
                     historySection
                     cleanupSection
                     developerModeSection
+                    resetSection
                     aboutSection
                 }
                 .padding(.top, 24)
@@ -74,6 +76,11 @@ struct SettingsTabView: View {
         }
         .onChange(of: settings.cleanupBaseURL) {
             cleanupModels = []
+            refreshCleanupModels()
+        }
+        .onChange(of: settings.resetCount) {
+            promptDraft = settings.cleanupPrompt
+            shortcutConflict = nil
             refreshCleanupModels()
         }
         .onChange(of: hotkeyRecorder.isRecordingComplete) { _, complete in
@@ -394,7 +401,7 @@ struct SettingsTabView: View {
                 .padding(.horizontal, 16)
                 RowDivider(scheme: scheme)
 
-                ServerAddressRow(current: settings.cleanupBaseURL ?? "", scheme: scheme) {
+                ServerAddressRow(current: settings.cleanupBaseURL ?? "", resetCount: settings.resetCount, scheme: scheme) {
                     try settings.updateCleanupBaseURL($0)
                 }
                 RowDivider(scheme: scheme)
@@ -451,7 +458,7 @@ struct SettingsTabView: View {
     private var historySection: some View {
         SectionBlock(label: "History") {
             SettingsCard(scheme: scheme) {
-                HistoryLimitRow(current: settings.historyMaxEntries, scheme: scheme) {
+                HistoryLimitRow(current: settings.historyMaxEntries, resetCount: settings.resetCount, scheme: scheme) {
                     settings.updateHistoryMaxEntries($0)
                 }
             }
@@ -518,6 +525,27 @@ struct SettingsTabView: View {
     private func reportLogsProblem(_ message: String) {
         logsMessage = message
         showLogsMessage = true
+    }
+
+    private var resetSection: some View {
+        SectionBlock(label: "Reset") {
+            SettingsCard(scheme: scheme) {
+                SettingRow(label: "Reset uttr", scheme: scheme) {
+                    Button("Reset…", role: .destructive) {
+                        // Shortcut capture would swallow the alert's keys.
+                        hotkeyRecorder.stopRecording()
+                        showReset = true
+                    }
+                    .accessibilityLabel("Reset uttr")
+                    .alert("Reset uttr?", isPresented: $showReset) {
+                        Button("Cancel", role: .cancel) {}
+                        Button("Reset", role: .destructive) { settings.resetToDefaults() }
+                    } message: {
+                        Text("Settings and shortcuts go back to their defaults. History beyond the most recent \(HistoryManager.defaultMaxEntries) entries is deleted, along with its recordings. This can’t be undone.")
+                    }
+                }
+            }
+        }
     }
 
     private var aboutSection: some View {
@@ -697,6 +725,7 @@ private struct RowDivider: View {
 /// Applies on Return or when the field loses focus, so typing "20" never trims to 2 on the way.
 private struct HistoryLimitRow: View {
     let current: Int
+    let resetCount: Int
     let scheme: ColorScheme
     let onCommit: (Int) -> Void
 
@@ -743,6 +772,7 @@ private struct HistoryLimitRow: View {
         }
         .onAppear { draft = String(current) }
         .onChange(of: current) { _, value in draft = String(value) }
+        .onChange(of: resetCount) { draft = String(current) }
         .onChange(of: isFocused) { _, focused in
             if !focused { commit() }
         }
@@ -762,6 +792,7 @@ private struct HistoryLimitRow: View {
 /// Applies on Return or when the field loses focus. A rejected address stays in the field, unsaved.
 private struct ServerAddressRow: View {
     let current: String
+    let resetCount: Int
     let scheme: ColorScheme
     let onCommit: (String) throws -> Void
 
@@ -797,6 +828,7 @@ private struct ServerAddressRow: View {
         .padding(.horizontal, 16)
         .onAppear(perform: showCurrent)
         .onChange(of: current) { showCurrent() }
+        .onChange(of: resetCount) { showCurrent() }
         .onChange(of: draft) { error = nil }
         .onChange(of: isFocused) { _, focused in
             if !focused { commit() }
