@@ -18,6 +18,9 @@ struct SettingsTabView: View {
     @State private var cleanupRefreshID = 0
     @State private var cleanupDiscoveryTask: Task<Void, Never>?
     @State private var settingsFileOpenFailed = false
+    @State private var logsMessage = ""
+    @State private var showLogsMessage = false
+    @State private var showReset = false
     @State private var removingModel: ExpressiveSpeechModel?
     @State private var showRemoveModel = false
     @State private var showAcknowledgements = false
@@ -39,6 +42,7 @@ struct SettingsTabView: View {
                     historySection
                     cleanupSection
                     developerModeSection
+                    resetSection
                     aboutSection
                 }
                 .padding(.top, 24)
@@ -69,6 +73,15 @@ struct SettingsTabView: View {
             }
         } message: { model in
             Text("Remove the downloaded files for \(model.name) from this Mac?")
+        }
+        .onChange(of: settings.cleanupBaseURL) {
+            cleanupModels = []
+            refreshCleanupModels()
+        }
+        .onChange(of: settings.resetCount) {
+            promptDraft = settings.cleanupPrompt
+            shortcutConflict = nil
+            refreshCleanupModels()
         }
         .onChange(of: hotkeyRecorder.isRecordingComplete) { _, complete in
             guard complete, let action = capturingAction else { return }
@@ -388,6 +401,11 @@ struct SettingsTabView: View {
                 .padding(.horizontal, 16)
                 RowDivider(scheme: scheme)
 
+                ServerAddressRow(current: settings.cleanupBaseURL ?? "", resetCount: settings.resetCount, scheme: scheme) {
+                    try settings.updateCleanupBaseURL($0)
+                }
+                RowDivider(scheme: scheme)
+
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Cleanup prompt")
                         .font(.system(size: 13))
@@ -440,7 +458,7 @@ struct SettingsTabView: View {
     private var historySection: some View {
         SectionBlock(label: "History") {
             SettingsCard(scheme: scheme) {
-                HistoryLimitRow(current: settings.historyMaxEntries, scheme: scheme) {
+                HistoryLimitRow(current: settings.historyMaxEntries, resetCount: settings.resetCount, scheme: scheme) {
                     settings.updateHistoryMaxEntries($0)
                 }
             }
@@ -460,6 +478,70 @@ struct SettingsTabView: View {
                     .accessibilityLabel("Open settings.yaml")
                     .alert("Couldn’t open settings.yaml", isPresented: $settingsFileOpenFailed) {
                         Button("OK", role: .cancel) {}
+                    }
+                }
+                RowDivider(scheme: scheme)
+                SettingRow(label: "logs", scheme: scheme) {
+                    HStack(spacing: 8) {
+                        Button("Open in Console") { openLogsInConsole() }
+                        Button("Show in Finder") {
+                            guard let url = existingLogFile() else { return }
+                            NSWorkspace.shared.activateFileViewerSelecting([url])
+                        }
+                    }
+                    .help(LogWriter.shared.fileURL.path)
+                    .alert("Couldn’t open logs", isPresented: $showLogsMessage) {
+                        Button("OK", role: .cancel) {}
+                    } message: {
+                        Text(logsMessage)
+                    }
+                }
+            }
+        }
+    }
+
+    private func existingLogFile() -> URL? {
+        let url = LogWriter.shared.fileURL
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            reportLogsProblem("There’s no log file yet. uttr creates one the next time it launches.")
+            return nil
+        }
+        return url
+    }
+
+    private func openLogsInConsole() {
+        guard let url = existingLogFile() else { return }
+        guard let console = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Console") else {
+            reportLogsProblem("Console wasn’t found on this Mac.")
+            return
+        }
+        NSWorkspace.shared.open([url], withApplicationAt: console, configuration: .init()) { _, error in
+            guard let error else { return }
+            let message = error.localizedDescription
+            Task { @MainActor in reportLogsProblem(message) }
+        }
+    }
+
+    private func reportLogsProblem(_ message: String) {
+        logsMessage = message
+        showLogsMessage = true
+    }
+
+    private var resetSection: some View {
+        SectionBlock(label: "Reset") {
+            SettingsCard(scheme: scheme) {
+                SettingRow(label: "Reset uttr", scheme: scheme) {
+                    Button("Reset…", role: .destructive) {
+                        // Shortcut capture would swallow the alert's keys.
+                        hotkeyRecorder.stopRecording()
+                        showReset = true
+                    }
+                    .accessibilityLabel("Reset uttr")
+                    .alert("Reset uttr?", isPresented: $showReset) {
+                        Button("Cancel", role: .cancel) {}
+                        Button("Reset", role: .destructive) { settings.resetToDefaults() }
+                    } message: {
+                        Text("Settings and shortcuts go back to their defaults. History beyond the most recent \(HistoryManager.defaultMaxEntries) entries is deleted, along with its recordings. This can’t be undone.")
                     }
                 }
             }
@@ -643,6 +725,7 @@ private struct RowDivider: View {
 /// Applies on Return or when the field loses focus, so typing "20" never trims to 2 on the way.
 private struct HistoryLimitRow: View {
     let current: Int
+    let resetCount: Int
     let scheme: ColorScheme
     let onCommit: (Int) -> Void
 
@@ -689,6 +772,7 @@ private struct HistoryLimitRow: View {
         }
         .onAppear { draft = String(current) }
         .onChange(of: current) { _, value in draft = String(value) }
+        .onChange(of: resetCount) { draft = String(current) }
         .onChange(of: isFocused) { _, focused in
             if !focused { commit() }
         }
@@ -700,6 +784,70 @@ private struct HistoryLimitRow: View {
             return
         }
         if value != current { onCommit(value) }
+    }
+}
+
+// MARK: - Server address row
+
+/// Applies on Return or when the field loses focus. A rejected address stays in the field, unsaved.
+private struct ServerAddressRow: View {
+    let current: String
+    let resetCount: Int
+    let scheme: ColorScheme
+    let onCommit: (String) throws -> Void
+
+    @State private var draft = ""
+    @State private var error: String?
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Local server address")
+                    .font(.system(size: 13))
+                    .foregroundColor(.textPrimary(for: scheme))
+                Text("OpenAI-compatible, like LM Studio or Ollama")
+                    .font(.system(size: 11))
+                    .foregroundColor(.textTertiary(for: scheme))
+            }
+            TextField("", text: $draft, prompt: Text(verbatim: "http://localhost:1234/v1"))
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .focused($isFocused)
+                .onSubmit(commit)
+                .accessibilityLabel("Local server address")
+            if let error {
+                Text(error)
+                    .font(.system(size: 11))
+                    .foregroundColor(Color(nsColor: .systemOrange))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .onAppear(perform: showCurrent)
+        .onChange(of: current) { showCurrent() }
+        .onChange(of: resetCount) { showCurrent() }
+        .onChange(of: draft) { error = nil }
+        .onChange(of: isFocused) { _, focused in
+            if !focused { commit() }
+        }
+    }
+
+    private func showCurrent() {
+        draft = current
+        error = nil
+    }
+
+    private func commit() {
+        guard draft != current else { return }
+        do {
+            try onCommit(draft)
+            draft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }
 

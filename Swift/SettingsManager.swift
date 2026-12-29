@@ -155,6 +155,8 @@ class SettingsManager: ObservableObject {
     @Published var cleanDictation = false
     @Published private(set) var cleanupBaseURL: String?
     @Published private(set) var cleanupModel: String?
+    /// Goes up on every reset, so Settings can drop unsaved edits.
+    @Published private(set) var resetCount = 0
 
     // MARK: - Properties
 
@@ -285,6 +287,17 @@ class SettingsManager: ObservableObject {
         saveSettings()
     }
 
+    /// An empty address clears the setting. Throws, saving nothing, when it isn't a local server.
+    func updateCleanupBaseURL(_ address: String) throws {
+        let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let updated = trimmed.isEmpty ? nil : trimmed
+        if updated != nil { _ = try LocalCleanupClient(baseURL: updated) }
+        guard updated != cleanupBaseURL else { return }
+        cleanupBaseURL = updated
+        logger.log("Cleanup server address \(updated == nil ? "cleared" : "changed")", level: .info)
+        saveSettings()
+    }
+
     func updateCleanDictation(_ enabled: Bool) {
         cleanDictation = enabled
         logger.log("Dictation cleanup \(enabled ? "enabled" : "disabled")", level: .info)
@@ -296,6 +309,24 @@ class SettingsManager: ObservableObject {
         NotificationCenter.default.post(name: .historyMaxEntriesChanged, object: self)
         logger.log("History limit changed to \(historyMaxEntries)", level: .info)
         saveSettings()
+    }
+
+    /// Notifies only about values that changed: a provider change reloads the speech model.
+    func resetToDefaults() {
+        let hotkeys = HotkeyAction.allCases.map { hotkey(for: $0) }
+        let (provider, device, entries, rate) =
+            (transcriptionProviderID, inputDeviceUID, historyMaxEntries, readAloudSettings.playbackRate)
+        setDefaultSettings()
+        saveSettings()
+        resetCount += 1
+
+        var changes: [Notification.Name] = []
+        if transcriptionProviderID != provider { changes.append(.transcriptionProviderChanged) }
+        if inputDeviceUID != device { changes.append(.inputDeviceChanged) }
+        if HotkeyAction.allCases.map({ hotkey(for: $0) }) != hotkeys { changes.append(.hotkeyChanged) }
+        if historyMaxEntries != entries { changes.append(.historyMaxEntriesChanged) }
+        if readAloudSettings.playbackRate != rate { changes.append(.readAloudPlaybackRateChanged) }
+        changes.forEach { NotificationCenter.default.post(name: $0, object: self) }
     }
 
     // MARK: - Utility

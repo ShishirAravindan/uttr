@@ -16,6 +16,6 @@ Cleanup waits for the model without an app-generated deadline. Cancelling a requ
 
 ## Local models
 
-Install and start LM Studio or a compatible server on this Mac. Set `cleanup.base_url` in `settings.yaml` (for example `http://127.0.0.1:1234/v1`), then relaunch. Settings → Cleanup lists the server’s models and offers Refresh; choose Apple Intelligence to return to Apple’s model. The saved local choice remains selected if discovery fails. With LM Studio Just-in-Time loading enabled, its model list includes downloaded models and the first request loads the selected model. Otherwise load a model in LM Studio and refresh.
+Install and start LM Studio or a compatible server on this Mac. Enter its address in Settings → Cleanup → Local server address (for example `http://127.0.0.1:1234/v1`). Settings then lists the server’s models and offers Refresh; choose Apple Intelligence to return to Apple’s model. The saved local choice remains selected if discovery fails. With LM Studio Just-in-Time loading enabled, its model list includes downloaded models and the first request loads the selected model. Otherwise load a model in LM Studio and refresh.
 
 Only HTTP or HTTPS loopback addresses (`127.0.0.1`, `::1`, or `localhost`) are accepted. `localhost` connects to `127.0.0.1`; for HTTPS its certificate must cover that numeric address. Requests have no app-imposed generation deadline.

@@ -10,6 +10,12 @@ To open the YAML in your editor, go to Settings → Developer Mode and click
 **Open** next to `settings.yaml`. Quit uttr before editing the file, then relaunch
 to load the changes. Debug and Release share this file.
 
+**Reset uttr** in Settings puts every value in this file back to its default,
+including shortcuts and the history limit. Lowering the limit to 5 deletes older
+history entries and their recordings right away, and can't be undone. Downloaded
+voices, permissions, and the automatic update choice stay as they are. The other
+build picks up the reset the next time it launches.
+
 ## Settings Reference
 
 ### Provider
@@ -101,7 +107,7 @@ read_aloud:
 ```
 
 Settings → Read Aloud saves one playback speed across voices and app launches.
-The default is 1× and the supported range is 0.75× to 1.50×. Changing the speed
+The default is 1× and the supported range is 0.5× to 2×. Changing the speed
 during a System voice read applies to the next read.
 
 ### History
@@ -123,7 +129,9 @@ cleanup:
   clean_dictation: false                          # clean dictation before pasting
 ```
 
-Set `cleanup.base_url` to a same-Mac server API prefix (such as `http://127.0.0.1:1234/v1`) and relaunch to discover local models. Settings → Cleanup saves the chosen local model as `cleanup.model`, or clears it when Apple Intelligence is chosen. Unrelated saves preserve both values. Settings → Cleanup edits the prompt; Restore default removes the key. Both selection and dictation use the same prompt and framing; see [Cleanup](cleanup.md).
+Settings → Cleanup → Local server address saves `cleanup.base_url`, the API prefix of an OpenAI-compatible server on this Mac, such as `http://127.0.0.1:1234/v1`. Press Return or leave the field to save it and reload the model list. Only `http` and `https` addresses on `localhost`, `127.0.0.1`, or `[::1]` are accepted, without a username, password, query, or fragment. An invalid address isn't saved, and an empty field removes the key.
+
+Settings → Cleanup saves the chosen local model as `cleanup.model`, or clears it when Apple Intelligence is chosen. Unrelated saves preserve both values. Settings → Cleanup edits the prompt; Restore default removes the key. Both selection and dictation use the same prompt and framing; see [Cleanup](cleanup.md).
 
 ## Full Example
 
