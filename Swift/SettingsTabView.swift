@@ -72,6 +72,10 @@ struct SettingsTabView: View {
         } message: { model in
             Text("Remove the downloaded files for \(model.name) from this Mac?")
         }
+        .onChange(of: settings.cleanupBaseURL) {
+            cleanupModels = []
+            refreshCleanupModels()
+        }
         .onChange(of: hotkeyRecorder.isRecordingComplete) { _, complete in
             guard complete, let action = capturingAction else { return }
             let (keyCode, modifiers) = hotkeyRecorder.getHotkeyConfiguration()
@@ -388,6 +392,11 @@ struct SettingsTabView: View {
                 }
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
+                RowDivider(scheme: scheme)
+
+                ServerAddressRow(current: settings.cleanupBaseURL ?? "", scheme: scheme) {
+                    try settings.updateCleanupBaseURL($0)
+                }
                 RowDivider(scheme: scheme)
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -745,6 +754,68 @@ private struct HistoryLimitRow: View {
             return
         }
         if value != current { onCommit(value) }
+    }
+}
+
+// MARK: - Server address row
+
+/// Applies on Return or when the field loses focus. A rejected address stays in the field, unsaved.
+private struct ServerAddressRow: View {
+    let current: String
+    let scheme: ColorScheme
+    let onCommit: (String) throws -> Void
+
+    @State private var draft = ""
+    @State private var error: String?
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Local server address")
+                    .font(.system(size: 13))
+                    .foregroundColor(.textPrimary(for: scheme))
+                Text("OpenAI-compatible, like LM Studio or Ollama")
+                    .font(.system(size: 11))
+                    .foregroundColor(.textTertiary(for: scheme))
+            }
+            TextField("", text: $draft, prompt: Text(verbatim: "http://localhost:1234/v1"))
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .focused($isFocused)
+                .onSubmit(commit)
+                .accessibilityLabel("Local server address")
+            if let error {
+                Text(error)
+                    .font(.system(size: 11))
+                    .foregroundColor(Color(nsColor: .systemOrange))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .onAppear(perform: showCurrent)
+        .onChange(of: current) { showCurrent() }
+        .onChange(of: draft) { error = nil }
+        .onChange(of: isFocused) { _, focused in
+            if !focused { commit() }
+        }
+    }
+
+    private func showCurrent() {
+        draft = current
+        error = nil
+    }
+
+    private func commit() {
+        guard draft != current else { return }
+        do {
+            try onCommit(draft)
+            draft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }
 

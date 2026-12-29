@@ -6,11 +6,14 @@ final class LocalCleanupClient: NSObject, URLSessionTaskDelegate {
     private let hostHeader: String?
 
     init(baseURL: String?) throws {
-        guard let raw = baseURL, var parts = URLComponents(string: raw),
+        guard let baseURL else {
+            throw LocalCleanupError(message: "Set the local server address in Settings → Cleanup.")
+        }
+        guard var parts = URLComponents(string: baseURL),
               let scheme = parts.scheme?.lowercased(), ["http", "https"].contains(scheme),
               let host = parts.host?.lowercased(), ["127.0.0.1", "::1", "[::1]", "localhost"].contains(host),
               parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil else {
-            throw LocalCleanupError(message: "Configure a loopback cleanup.base_url in settings.yaml")
+            throw LocalCleanupError(message: "Use an http or https server address on this Mac (localhost, 127.0.0.1 or [::1]), without a username, password, query or fragment.")
         }
         // Connecting to the numeric address prevents DNS rebinding. TLS continues to
         // verify the numeric host; localhost certificates must include that address.

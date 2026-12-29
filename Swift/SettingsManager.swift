@@ -285,6 +285,17 @@ class SettingsManager: ObservableObject {
         saveSettings()
     }
 
+    /// An empty address clears the setting. Throws, saving nothing, when it isn't a local server.
+    func updateCleanupBaseURL(_ address: String) throws {
+        let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let updated = trimmed.isEmpty ? nil : trimmed
+        if updated != nil { _ = try LocalCleanupClient(baseURL: updated) }
+        guard updated != cleanupBaseURL else { return }
+        cleanupBaseURL = updated
+        logger.log("Cleanup server address \(updated == nil ? "cleared" : "changed")", level: .info)
+        saveSettings()
+    }
+
     func updateCleanDictation(_ enabled: Bool) {
         cleanDictation = enabled
         logger.log("Dictation cleanup \(enabled ? "enabled" : "disabled")", level: .info)
