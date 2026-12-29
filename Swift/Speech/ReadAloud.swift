@@ -95,7 +95,7 @@ final class ReadAloud {
 
 /// Shared settings for all read-aloud voices.
 struct ReadAloudSettings: Codable {
-    static let playbackRateRange = 0.75...1.50
+    static let playbackRateRange = 0.5...2.0
     static let defaultPlaybackRate = 1.0
 
     let playbackRate: Double
