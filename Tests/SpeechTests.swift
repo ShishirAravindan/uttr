@@ -129,8 +129,10 @@ struct SpeechTests {
             (#"{"read_aloud":{}}"#, 1.0),
             (#"{"read_aloud":true}"#, 1.0),
             (#"{"read_aloud":{"playback_rate":"invalid"}}"#, 1.0),
-            (#"{"read_aloud":{"playback_rate":0.5}}"#, 0.75),
-            (#"{"read_aloud":{"playback_rate":2}}"#, 1.5),
+            (#"{"read_aloud":{"playback_rate":0.5}}"#, 0.5),
+            (#"{"read_aloud":{"playback_rate":2}}"#, 2.0),
+            (#"{"read_aloud":{"playback_rate":0.45}}"#, 0.5),
+            (#"{"read_aloud":{"playback_rate":2.05}}"#, 2.0),
         ] {
             let config = try decoder.decode(Config.self, from: Data(text.utf8))
             precondition((config.read_aloud ?? ReadAloudSettings()).playbackRate == expected)
