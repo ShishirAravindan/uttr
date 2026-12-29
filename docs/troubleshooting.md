@@ -95,7 +95,8 @@ app requests a history update even when the paste attempt fails.
 
 ## Log Files
 
-Check logs for detailed error information:
+Go to Settings → Developer Mode and use **Open in Console** or **Show in Finder**
+next to `logs`. Each build opens its own log. To read the logs in Terminal:
 
 ```bash
 # App logs
@@ -110,16 +111,24 @@ log show --predicate 'process == "uttr"' --last 10m
 
 ## Reset Settings
 
-Quit both Debug and Release, then move the shared settings file aside:
+Choose **Reset…** next to **Reset uttr** in Settings. Settings and shortcuts go
+back to defaults right away. History is trimmed to the most recent 5 entries:
+older entries and their recordings are deleted, and this can't be undone.
+Downloaded models remain.
+
+If Settings won't open, or to keep a copy of your settings, quit both Debug and
+Release, then move the shared settings file aside:
 
 ```bash
 mv "$HOME/Library/Application Support/uttr/settings.yaml" \
    "$HOME/Library/Application Support/uttr/settings.yaml.bak"
 ```
 
-Then restart the app to recreate defaults. This resets configuration; history
-and downloaded models remain. History is currently stored at
-`~/Documents/History/transcription_history.json` and is shared by both builds.
+Then restart the app to recreate defaults. Moving the file deletes nothing, but
+the next launch applies the default history limit, so entries beyond the most
+recent 5 and their recordings are deleted then. To keep the text of older entries,
+copy `~/Documents/History/transcription_history.json` first; both builds share it.
+Downloaded models remain.
 
 ## Getting Help
 
