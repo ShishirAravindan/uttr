@@ -1,48 +1,69 @@
 import SwiftUI
 
-struct AudioSection: View {
+struct DictatePage: View {
+    @ObservedObject var model: SettingsModel
     @ObservedObject var settings: SettingsManager
     @StateObject private var audioDevices = AudioDeviceManager()
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        SectionBlock(label: "Audio") {
-            SettingsCard(scheme: scheme) {
-                SettingRow(label: "Input device", scheme: scheme) {
-                    InputDeviceMenu(
-                        selection: settings.inputDeviceUID,
-                        devices: audioDevices.inputDevices,
-                        systemDefaultName: audioDevices.systemDefaultInputName,
-                        scheme: scheme
-                    ) {
-                        settings.updateInputDevice($0)
+        SettingsPageScaffold {
+            SectionBlock {
+                SettingsCard(scheme: scheme) {
+                    ShortcutRow(action: .record, model: model, settings: settings)
+                    RowDivider(scheme: scheme)
+                    SettingRow(label: "Microphone", scheme: scheme) {
+                        InputDeviceMenu(
+                            selection: settings.inputDeviceUID,
+                            devices: audioDevices.inputDevices,
+                            systemDefaultName: audioDevices.systemDefaultInputName,
+                            scheme: scheme
+                        ) {
+                            settings.updateInputDevice($0)
+                        }
                     }
+                    RowDivider(scheme: scheme)
+                    SettingRow(label: "Model", scheme: scheme) {
+                        ProviderMenu(selection: $settings.transcriptionProviderID, scheme: scheme) {
+                            settings.updateTranscriptionProvider($0)
+                        }
+                    }
+                    RowDivider(scheme: scheme)
+                    SettingRow(label: "Model status", scheme: scheme) {
+                        Text(settings.providerStatus)
+                            .font(.system(size: 12))
+                            .foregroundColor(.textSecondary(for: scheme))
+                    }
+                    RowDivider(scheme: scheme)
+                    tidyToggle
                 }
             }
         }
     }
-}
 
-struct TranscriptionSection: View {
-    @ObservedObject var settings: SettingsManager
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        SectionBlock(label: "Transcription") {
-            SettingsCard(scheme: scheme) {
-                SettingRow(label: "Provider", scheme: scheme) {
-                    ProviderMenu(selection: $settings.transcriptionProviderID, scheme: scheme) {
-                        settings.updateTranscriptionProvider($0)
-                    }
-                }
-                RowDivider(scheme: scheme)
-                SettingRow(label: "Model status", scheme: scheme) {
-                    Text(settings.providerStatus)
-                        .font(.system(size: 12))
-                        .foregroundColor(.textSecondary(for: scheme))
-                }
+    private var tidyToggle: some View {
+        Toggle(isOn: Binding(
+            get: { settings.cleanDictation },
+            set: { settings.updateCleanDictation($0) }
+        )) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Tidy dictation")
+                    .font(.system(size: 13))
+                    .foregroundColor(.textPrimary(for: scheme))
+                Text("Tidies \(settings.getHotkeyDisplayString()) text with your Instruct model before it pastes")
+                    .font(.system(size: 11))
+                    .foregroundColor(.textSecondary(for: scheme))
+                Text("Apple cleanup falls back to the original transcript. Local cleanup errors leave the transcript in history without pasting.")
+                    .font(.system(size: 11))
+                    .foregroundColor(.textTertiary(for: scheme))
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
     }
 }
 

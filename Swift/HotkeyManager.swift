@@ -35,9 +35,9 @@ enum HotkeyAction: UInt32, CaseIterable {
 
     var title: String {
         switch self {
-        case .record: return "Recording"
-        case .readAloud: return "Read aloud"
-        case .cleanSelection: return "Clean up selection"
+        case .record: return "Dictate"
+        case .readAloud: return "Read Aloud"
+        case .cleanSelection: return "Instruct"
         }
     }
 }

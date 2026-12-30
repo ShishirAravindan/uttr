@@ -7,7 +7,7 @@ final class LocalCleanupClient: NSObject, URLSessionTaskDelegate {
 
     init(baseURL: String?) throws {
         guard let baseURL else {
-            throw LocalCleanupError(message: "Set the local server address in Settings → Cleanup.")
+            throw LocalCleanupError(message: "Set the local server address in Settings → Advanced.")
         }
         guard var parts = URLComponents(string: baseURL),
               let scheme = parts.scheme?.lowercased(), ["http", "https"].contains(scheme),

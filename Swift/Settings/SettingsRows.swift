@@ -1,10 +1,25 @@
 import SwiftUI
 
+struct SettingsPageScaffold<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) { content }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 20)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.windowBackground(for: scheme))
+    }
+}
+
 struct SectionBlock<Content: View>: View {
     let label: String
     let content: Content
 
-    init(label: String, @ViewBuilder content: () -> Content) {
+    init(label: String = "", @ViewBuilder content: () -> Content) {
         self.label = label
         self.content = content()
     }
@@ -13,11 +28,13 @@ struct SectionBlock<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(label.uppercased())
-                .font(.system(size: 11))
-                .tracking(0.44)
-                .foregroundColor(.textTertiary(for: scheme))
-                .padding(.leading, 4)
+            if !label.isEmpty {
+                Text(label.uppercased())
+                    .font(.system(size: 11))
+                    .tracking(0.44)
+                    .foregroundColor(.textTertiary(for: scheme))
+                    .padding(.leading, 4)
+            }
             content
         }
     }
@@ -141,5 +158,30 @@ struct PickerLabel: View {
                 )
                 .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.04), radius: 2, x: 0, y: 1)
         )
+    }
+}
+
+struct StatusDot: View {
+    enum State { case ok, busy, bad, idle }
+
+    let state: State
+    let description: String
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: 8, height: 8)
+            .help(description)
+            .accessibilityElement()
+            .accessibilityLabel(description)
+    }
+
+    private var color: Color {
+        switch state {
+        case .ok: return Color(nsColor: .systemGreen)
+        case .busy: return Color(nsColor: .systemOrange)
+        case .bad: return Color(nsColor: .systemRed)
+        case .idle: return Color(nsColor: .systemGray)
+        }
     }
 }

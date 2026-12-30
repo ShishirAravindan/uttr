@@ -52,6 +52,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
     // Settings window
     private var settingsWindow: NSWindow?
     private var settingsWindowController: NSWindowController?
+    private var settingsModel: SettingsModel?
 
     @MainActor lazy var readAloudVoices = ReadAloudVoices()
     private var readAloud: ReadAloud?
@@ -398,23 +399,38 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         openSettingsWindow()
     }
 
-    private func openSettingsWindow() {
+    /// Brings the one Settings window forward, on `page` if given.
+    private func openSettingsWindow(page: SettingsPage? = nil) {
         logger?.log("Opening settings window", level: .info)
         closePopover()
 
         if settingsWindow == nil {
+            let model = SettingsModel(settings: settingsManager)
             let hostingController = NSHostingController(
-                rootView: SettingsWindowView(settings: settingsManager, permissions: permissionManager,
+                rootView: SettingsWindowView(model: model, settings: settingsManager, permissions: permissionManager,
                                              voices: MainActor.assumeIsolated { readAloudVoices })
             )
-            settingsWindow = NSWindow(contentViewController: hostingController)
-            settingsWindow?.title = "Settings"
-            settingsWindow?.styleMask = [.titled, .closable, .miniaturizable]
-            settingsWindow?.setContentSize(NSSize(width: 520, height: 580))
-            settingsWindow?.center()
-            settingsWindow?.delegate = self
-            settingsWindowController = NSWindowController(window: settingsWindow)
+            // Without these SwiftUI resizes the window to fit and drops the sidebar button and title.
+            hostingController.sizingOptions = []
+            hostingController.sceneBridgingOptions = [.toolbars, .title]
+
+            // The toolbar isn't bridged into a window made with NSWindow(contentViewController:).
+            let window = NSWindow(contentRect: .zero,
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentViewController = hostingController
+            // Keeps a text field from taking focus, and Esc from the window, on open.
+            window.initialFirstResponder = hostingController.view
+            window.setContentSize(NSSize(width: 760, height: 560))
+            window.contentMinSize = NSSize(width: 660, height: 440)
+            window.center()
+            window.delegate = self
+            settingsModel = model
+            settingsWindow = window
+            settingsWindowController = NSWindowController(window: window)
         }
+        if let page { settingsModel?.page = page }
 
         NSApp.setActivationPolicy(.regular)
         settingsWindowController?.showWindow(nil)
@@ -458,6 +474,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
             historyWindow = nil
             historyWindowController = nil
         case settingsWindow:
+            settingsModel?.endShortcutCapture()
+            settingsModel = nil
             settingsWindow = nil
             settingsWindowController = nil
         default:

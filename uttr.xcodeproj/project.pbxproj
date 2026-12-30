@@ -7,8 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		84B11691BE4613957BC1346A /* SettingsWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F09F8EC4939BEC0B84B11691 /* SettingsWindowView.swift */; };
+		75CFD2BD65CB233B72E5E0C8 /* SettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0355BD833A79359D75CFD2BD /* SettingsModel.swift */; };
 		CAB07A9099E95622B7EB441B /* ShortcutRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9AF8482DB8491EBCAB07A90 /* ShortcutRows.swift */; };
-		288A2E31E040961DB6708A59 /* SettingsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6A86D2B123A51E9288A2E31 /* SettingsTabView.swift */; };
 		918210597376497523CD95E8 /* SettingsRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9266EFA8FE7A3A991821059 /* SettingsRows.swift */; };
 		AC5AC0B1CE3064E36E661435 /* ReadAloudPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 416DC62107956CDBAC5AC0B1 /* ReadAloudPage.swift */; };
 		7A23BA2BEDEB1EA9A8780AE5 /* InstructPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5593B1EA11CADF247A23BA2B /* InstructPage.swift */; };
@@ -31,7 +32,6 @@
 		AC1800022E9B000000000001 /* ClipboardTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC1800012E9B000000000001 /* ClipboardTransaction.swift */; };
 		00EA51722E24D1F100BE5FC7 /* PasteManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00EA51712E24D1F100BE5FC7 /* PasteManager.swift */; };
 		6A8FDBE52E8E057900D3C68F /* MenuBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A8FDBE12E8E057900D3C68F /* MenuBarPopoverView.swift */; };
-		6A8FDBE62E8E057900D3C68F /* SettingsWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A8FDBE32E8E057900D3C68F /* SettingsWindowView.swift */; };
 		6A8FDBE72E8E057900D3C68F /* HomeTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A8FDBE02E8E057900D3C68F /* HomeTabView.swift */; };
 		BB2200012F00000000000001 /* AcknowledgementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB2200022F00000000000001 /* AcknowledgementsView.swift */; };
 		7AF1A0032E9B000000000001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 7AF1A0022E9B000000000001 /* Sparkle */; };
@@ -74,8 +74,9 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F09F8EC4939BEC0B84B11691 /* SettingsWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsWindowView.swift; path = Swift/Settings/SettingsWindowView.swift; sourceTree = "<group>"; };
+		0355BD833A79359D75CFD2BD /* SettingsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsModel.swift; path = Swift/Settings/SettingsModel.swift; sourceTree = "<group>"; };
 		B9AF8482DB8491EBCAB07A90 /* ShortcutRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShortcutRows.swift; path = Swift/Settings/ShortcutRows.swift; sourceTree = "<group>"; };
-		C6A86D2B123A51E9288A2E31 /* SettingsTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsTabView.swift; path = Swift/Settings/SettingsTabView.swift; sourceTree = "<group>"; };
 		C9266EFA8FE7A3A991821059 /* SettingsRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsRows.swift; path = Swift/Settings/SettingsRows.swift; sourceTree = "<group>"; };
 		416DC62107956CDBAC5AC0B1 /* ReadAloudPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReadAloudPage.swift; path = Swift/Settings/ReadAloudPage.swift; sourceTree = "<group>"; };
 		5593B1EA11CADF247A23BA2B /* InstructPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InstructPage.swift; path = Swift/Settings/InstructPage.swift; sourceTree = "<group>"; };
@@ -102,7 +103,6 @@
 		6A8FDBE02E8E057900D3C68F /* HomeTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HomeTabView.swift; path = Swift/HomeTabView.swift; sourceTree = "<group>"; };
 		BB2200022F00000000000001 /* AcknowledgementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AcknowledgementsView.swift; path = Swift/AcknowledgementsView.swift; sourceTree = "<group>"; };
 		6A8FDBE12E8E057900D3C68F /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MenuBarPopoverView.swift; path = Swift/MenuBarPopoverView.swift; sourceTree = "<group>"; };
-		6A8FDBE32E8E057900D3C68F /* SettingsWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsWindowView.swift; path = Swift/SettingsWindowView.swift; sourceTree = "<group>"; };
 		6AF2A0012E9B000000000001 /* TranscriptionProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptionProvider.swift; path = Swift/Transcription/TranscriptionProvider.swift; sourceTree = "<group>"; };
 		6AF2A0032E9B000000000001 /* FluidAudioProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FluidAudioProvider.swift; path = Swift/Transcription/FluidAudioProvider.swift; sourceTree = "<group>"; };
 		AA1100012E9B000000000001 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DesignTokens.swift; path = Swift/Design/DesignTokens.swift; sourceTree = "<group>"; };
@@ -169,8 +169,9 @@
 				AF1701312E9B000000000001 /* ReadAloudVoice.swift */,
 				6A8FDBE02E8E057900D3C68F /* HomeTabView.swift */,
 				BB2200022F00000000000001 /* AcknowledgementsView.swift */,
+				F09F8EC4939BEC0B84B11691 /* SettingsWindowView.swift */,
+				0355BD833A79359D75CFD2BD /* SettingsModel.swift */,
 				B9AF8482DB8491EBCAB07A90 /* ShortcutRows.swift */,
-				C6A86D2B123A51E9288A2E31 /* SettingsTabView.swift */,
 				C9266EFA8FE7A3A991821059 /* SettingsRows.swift */,
 				416DC62107956CDBAC5AC0B1 /* ReadAloudPage.swift */,
 				5593B1EA11CADF247A23BA2B /* InstructPage.swift */,
@@ -179,7 +180,6 @@
 				920E6ACFDEE8D6868F25ECA1 /* DictatePage.swift */,
 				6A59F857D2361730DCA046E7 /* AdvancedPage.swift */,
 				6A8FDBE12E8E057900D3C68F /* MenuBarPopoverView.swift */,
-				6A8FDBE32E8E057900D3C68F /* SettingsWindowView.swift */,
 				0022F3162E530BBC00C45DA7 /* uttr-Info.plist */,
 				00AE3B6F2E42D5EB00CD52A8 /* HistoryManager.swift */,
 				00AE3B722E42D5EB00CD52A8 /* NotificationManager.swift */,
@@ -337,11 +337,11 @@
 				00AE3B772E42D5EB00CD52A8 /* SettingsManager.swift in Sources */,
 				00AE3B792E42D5EB00CD52A8 /* HistoryManager.swift in Sources */,
 				6A8FDBE52E8E057900D3C68F /* MenuBarPopoverView.swift in Sources */,
-				6A8FDBE62E8E057900D3C68F /* SettingsWindowView.swift in Sources */,
 				6A8FDBE72E8E057900D3C68F /* HomeTabView.swift in Sources */,
 				BB2200012F00000000000001 /* AcknowledgementsView.swift in Sources */,
+				84B11691BE4613957BC1346A /* SettingsWindowView.swift in Sources */,
+				75CFD2BD65CB233B72E5E0C8 /* SettingsModel.swift in Sources */,
 				CAB07A9099E95622B7EB441B /* ShortcutRows.swift in Sources */,
-				288A2E31E040961DB6708A59 /* SettingsTabView.swift in Sources */,
 				918210597376497523CD95E8 /* SettingsRows.swift in Sources */,
 				AC5AC0B1CE3064E36E661435 /* ReadAloudPage.swift in Sources */,
 				7A23BA2BEDEB1EA9A8780AE5 /* InstructPage.swift in Sources */,

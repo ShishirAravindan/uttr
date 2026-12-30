@@ -1,6 +1,17 @@
 import SwiftUI
 
-struct PermissionsSection: View {
+struct GeneralPage: View {
+    let permissions: PermissionManager
+
+    var body: some View {
+        SettingsPageScaffold {
+            PermissionsSection(permissions: permissions)
+            AboutSection()
+        }
+    }
+}
+
+private struct PermissionsSection: View {
     @ObservedObject var permissions: PermissionManager
     @Environment(\.colorScheme) private var scheme
 
@@ -16,7 +27,7 @@ struct PermissionsSection: View {
     }
 }
 
-struct AboutSection: View {
+private struct AboutSection: View {
     #if !DEBUG
     @ObservedObject private var updates = AppUpdates.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

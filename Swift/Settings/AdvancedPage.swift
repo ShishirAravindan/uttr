@@ -1,6 +1,34 @@
 import SwiftUI
 
-struct VoiceStorageSection: View {
+struct AdvancedPage: View {
+    @ObservedObject var model: SettingsModel
+    @ObservedObject var settings: SettingsManager
+    @ObservedObject var voices: ReadAloudVoices
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        SettingsPageScaffold {
+            SectionBlock(label: "Instruct endpoint") {
+                SettingsCard(scheme: scheme) {
+                    ServerAddressRow(
+                        current: settings.cleanupBaseURL ?? "",
+                        draft: $model.serverDraft,
+                        error: $model.serverError,
+                        scheme: scheme
+                    ) {
+                        try settings.updateCleanupBaseURL($0)
+                    }
+                }
+            }
+            VoiceStorageSection(settings: settings, voices: voices)
+            DeveloperSection(settings: settings)
+            ResetSection(settings: settings)
+        }
+        .onAppear { voices.refresh() }
+    }
+}
+
+private struct VoiceStorageSection: View {
     @ObservedObject var settings: SettingsManager
     @ObservedObject var voices: ReadAloudVoices
     @State private var removingModel: ExpressiveSpeechModel?
@@ -8,7 +36,7 @@ struct VoiceStorageSection: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        SectionBlock(label: "Voice Model Storage") {
+        SectionBlock(label: "Model storage") {
             SettingsCard(scheme: scheme) {
                 if voices.storedVoices.isEmpty {
                     SettingRow(label: "Downloaded voices", scheme: scheme) {
@@ -44,16 +72,22 @@ struct VoiceStorageSection: View {
     private func voiceStorageRow(_ entry: VoiceModelFiles.StoredVoice) -> some View {
         let model = entry.model
         let size = ByteCountFormatter.string(fromByteCount: entry.allocatedBytes, countStyle: .file)
-        let state = voices.loadedModel == model ? "In memory" : (entry.downloaded ? "Unloaded" : "Incomplete")
-        return SettingRow(label: model.name, scheme: scheme) {
-            VStack(alignment: .trailing, spacing: 3) {
-                Text("\(size) on disk")
+        let loaded = voices.loadedModel == model
+        let dot: (StatusDot.State, String) = loaded ? (.ok, "Loaded")
+            : entry.downloaded ? (.idle, "Not loaded") : (.busy, "Incomplete")
+        return HStack(spacing: 10) {
+            StatusDot(state: dot.0, description: dot.1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.name)
+                    .font(.system(size: 13))
+                    .foregroundColor(.textPrimary(for: scheme))
+                Text(entry.downloaded ? "\(size) on disk" : "\(size) on disk · Incomplete")
+                    .font(.system(size: 11))
                     .monospacedDigit()
+                    .foregroundColor(.textTertiary(for: scheme))
                     .help("Space reported for this model folder and its cache. Shared downloads are separate.")
-                Text(state)
             }
-            .font(.system(size: 11))
-            .foregroundStyle(.secondary)
+            Spacer()
             SettingsActionButton(icon: "folder", label: "Reveal \(model.name) in Finder", scheme: scheme) {
                 if let directory = voices.revealDirectory(for: model) {
                     NSWorkspace.shared.activateFileViewerSelecting([directory])
@@ -66,10 +100,12 @@ struct VoiceStorageSection: View {
             }
             .disabled(!voices.canRemove(model))
         }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
     }
 }
 
-struct DeveloperSection: View {
+private struct DeveloperSection: View {
     @ObservedObject var settings: SettingsManager
     @State private var settingsFileOpenFailed = false
     @State private var logsMessage = ""
@@ -77,38 +113,49 @@ struct DeveloperSection: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        SectionBlock(label: "Developer Mode") {
+        SectionBlock(label: "Developer") {
             SettingsCard(scheme: scheme) {
-                SettingRow(label: settings.configFileURL.lastPathComponent, scheme: scheme) {
-                    Button("Open") {
-                        let url = settings.configFileURL
-                        let exists = FileManager.default.fileExists(atPath: url.path)
-                        settingsFileOpenFailed = !exists || !NSWorkspace.shared.open(url)
+                SettingRow(label: "settings", scheme: scheme) {
+                    SettingsActionButton(icon: "arrow.up.forward.square", label: "Open in editor", scheme: scheme) {
+                        guard let url = existingSettingsFile() else { return }
+                        settingsFileOpenFailed = !NSWorkspace.shared.open(url)
                     }
-                    .help(settings.configFileURL.path)
-                    .accessibilityLabel("Open settings.yaml")
-                    .alert("Couldn’t open settings.yaml", isPresented: $settingsFileOpenFailed) {
-                        Button("OK", role: .cancel) {}
+                    SettingsActionButton(icon: "folder", label: "Show in Finder", scheme: scheme) {
+                        guard let url = existingSettingsFile() else { return }
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
                     }
+                }
+                .help(settings.configFileURL.path)
+                .alert("Couldn’t open settings.yaml", isPresented: $settingsFileOpenFailed) {
+                    Button("OK", role: .cancel) {}
                 }
                 RowDivider(scheme: scheme)
                 SettingRow(label: "logs", scheme: scheme) {
-                    HStack(spacing: 8) {
-                        Button("Open in Console") { openLogsInConsole() }
-                        Button("Show in Finder") {
-                            guard let url = existingLogFile() else { return }
-                            NSWorkspace.shared.activateFileViewerSelecting([url])
-                        }
+                    SettingsActionButton(icon: "arrow.up.forward.square", label: "Open in Console", scheme: scheme) {
+                        openLogsInConsole()
                     }
-                    .help(LogWriter.shared.fileURL.path)
-                    .alert("Couldn’t open logs", isPresented: $showLogsMessage) {
-                        Button("OK", role: .cancel) {}
-                    } message: {
-                        Text(logsMessage)
+                    SettingsActionButton(icon: "folder", label: "Show in Finder", scheme: scheme) {
+                        guard let url = existingLogFile() else { return }
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
                     }
+                }
+                .help(LogWriter.shared.fileURL.path)
+                .alert("Couldn’t open logs", isPresented: $showLogsMessage) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(logsMessage)
                 }
             }
         }
+    }
+
+    private func existingSettingsFile() -> URL? {
+        let url = settings.configFileURL
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            settingsFileOpenFailed = true
+            return nil
+        }
+        return url
     }
 
     private func existingLogFile() -> URL? {
@@ -139,22 +186,32 @@ struct DeveloperSection: View {
     }
 }
 
-struct ResetSection: View {
+private struct ResetSection: View {
     @ObservedObject var settings: SettingsManager
-    let hotkeyRecorder: HotkeyRecorder
     @State private var showReset = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        SectionBlock(label: "Reset") {
+        SectionBlock(label: "Danger zone") {
             SettingsCard(scheme: scheme) {
-                SettingRow(label: "Reset uttr", scheme: scheme) {
-                    Button("Reset…", role: .destructive) {
-                        // Shortcut capture would swallow the alert's keys.
-                        hotkeyRecorder.stopRecording()
-                        showReset = true
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Reset uttr")
+                            .font(.system(size: 13))
+                            .foregroundColor(.textPrimary(for: scheme))
+                        Text("Restores default settings and shortcuts. This can’t be undone.")
+                            .font(.system(size: 11))
+                            .foregroundColor(.textTertiary(for: scheme))
                     }
-                    .accessibilityLabel("Reset uttr")
+                    Spacer()
+                    Button(role: .destructive) {
+                        showReset = true
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .foregroundStyle(.red)
+                    }
+                    .help("Reset settings")
+                    .accessibilityLabel("Reset settings")
                     .alert("Reset uttr?", isPresented: $showReset) {
                         Button("Cancel", role: .cancel) {}
                         Button("Reset", role: .destructive) { settings.resetToDefaults() }
@@ -162,7 +219,63 @@ struct ResetSection: View {
                         Text("Settings and shortcuts go back to their defaults. History beyond the most recent \(HistoryManager.defaultMaxEntries) entries is deleted, along with its recordings. This can’t be undone.")
                     }
                 }
+                .padding(.vertical, 12)
+                .padding(.horizontal, 16)
             }
+        }
+    }
+}
+
+/// Applies on Return or when the field loses focus. A rejected address stays in the field, unsaved.
+private struct ServerAddressRow: View {
+    let current: String
+    @Binding var draft: String
+    @Binding var error: String?
+    let scheme: ColorScheme
+    let onCommit: (String) throws -> Void
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Local server")
+                    .font(.system(size: 13))
+                    .foregroundColor(.textPrimary(for: scheme))
+                Text("OpenAI-compatible, like LM Studio or Ollama")
+                    .font(.system(size: 11))
+                    .foregroundColor(.textTertiary(for: scheme))
+            }
+            TextField("", text: $draft, prompt: Text(verbatim: "http://localhost:1234/v1"))
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .focused($isFocused)
+                .onSubmit(commit)
+                .accessibilityLabel("Local server address")
+            if let error {
+                Text(error)
+                    .font(.system(size: 11))
+                    .foregroundColor(Color(nsColor: .systemOrange))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .onDisappear(perform: commit)
+        .onChange(of: draft) { error = nil }
+        .onChange(of: isFocused) { _, focused in
+            if !focused { commit() }
+        }
+    }
+
+    private func commit() {
+        guard draft != current else { return }
+        do {
+            try onCommit(draft)
+            draft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 }

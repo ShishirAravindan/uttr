@@ -1,42 +1,25 @@
 import SwiftUI
 
-struct ShortcutsSection: View {
+/// The "Shortcut" row at the top of each action's page.
+struct ShortcutRow: View {
+    let action: HotkeyAction
+    @ObservedObject var model: SettingsModel
     @ObservedObject var settings: SettingsManager
-    @ObservedObject var hotkeyRecorder: HotkeyRecorder
-    @State private var capturingAction: HotkeyAction?
-    @State private var shortcutConflict: (action: HotkeyAction, message: String)?
+    @ObservedObject var recorder: HotkeyRecorder
     @Environment(\.colorScheme) private var scheme
 
-    var body: some View {
-        SectionBlock(label: "Shortcuts") {
-            SettingsCard(scheme: scheme) {
-                ForEach(Array(HotkeyAction.allCases.enumerated()), id: \.element) { index, action in
-                    if index > 0 { RowDivider(scheme: scheme) }
-                    shortcutRow(for: action)
-                }
-            }
-        }
-        .onDisappear { hotkeyRecorder.stopRecording() }
-        .onChange(of: settings.resetCount) { shortcutConflict = nil }
-        .onChange(of: hotkeyRecorder.isRecordingComplete) { _, complete in
-            guard complete, let action = capturingAction else { return }
-            let (keyCode, modifiers) = hotkeyRecorder.getHotkeyConfiguration()
-            let hotkey = HotkeyConfig(keyCode: keyCode, modifiers: modifiers)
-            if let other = settings.action(using: hotkey, otherThan: action) {
-                shortcutConflict = (action, "\(settings.displayString(for: hotkey)) is already the \(other.title.lowercased()) shortcut.")
-            } else {
-                settings.updateHotkey(hotkey, for: action)
-                NotificationCenter.default.post(name: .hotkeySettingsChanged, object: nil)
-            }
-            hotkeyRecorder.stopRecording()
-        }
+    init(action: HotkeyAction, model: SettingsModel, settings: SettingsManager) {
+        self.action = action
+        self.model = model
+        self.settings = settings
+        recorder = model.hotkeyRecorder
     }
 
-    private func shortcutRow(for action: HotkeyAction) -> some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            shortcutControls(for: action)
-            if let conflict = shortcutConflict, conflict.action == action {
-                Text(conflict.message)
+            controls
+            if let conflict = model.shortcutConflict {
+                Text(conflict)
                     .font(.system(size: 11))
                     .foregroundColor(Color(nsColor: .systemOrange))
                     .padding(.horizontal, 16)
@@ -44,29 +27,41 @@ struct ShortcutsSection: View {
                     .padding(.top, -4)
             }
         }
+        .onChange(of: recorder.isRecordingComplete) { _, complete in
+            if complete { save() }
+        }
     }
 
-    private func shortcutControls(for action: HotkeyAction) -> some View {
-        SettingRow(label: action.title, scheme: scheme) {
-            if hotkeyRecorder.isRecording && capturingAction == action {
+    private var controls: some View {
+        SettingRow(label: "Shortcut", scheme: scheme) {
+            if recorder.isRecording && model.capturingAction == action {
                 Text("Press your shortcut…")
                     .font(.system(size: 13))
                     .foregroundColor(.textTertiary(for: scheme))
             } else {
                 HStack(spacing: 6) {
                     KeycapsView(hotkey: settings.displayString(for: settings.hotkey(for: action)), scheme: scheme)
-                    SettingsActionButton(
-                        icon: "pencil",
-                        label: "Change \(action.title.lowercased()) shortcut",
-                        scheme: scheme
-                    ) {
-                        capturingAction = action
-                        shortcutConflict = nil
-                        hotkeyRecorder.startRecording()
+                    SettingsActionButton(icon: "pencil", label: "Change \(action.title) shortcut", scheme: scheme) {
+                        model.capturingAction = action
+                        model.shortcutConflict = nil
+                        recorder.startRecording()
                     }
                 }
             }
         }
+    }
+
+    private func save() {
+        guard model.capturingAction == action else { return }
+        let (keyCode, modifiers) = recorder.getHotkeyConfiguration()
+        let hotkey = HotkeyConfig(keyCode: keyCode, modifiers: modifiers)
+        if let other = settings.action(using: hotkey, otherThan: action) {
+            model.shortcutConflict = "\(settings.displayString(for: hotkey)) is already the \(other.title) shortcut."
+        } else {
+            settings.updateHotkey(hotkey, for: action)
+            NotificationCenter.default.post(name: .hotkeySettingsChanged, object: nil)
+        }
+        recorder.stopRecording()
     }
 }
 

@@ -1,11 +1,21 @@
 import SwiftUI
 
-struct HistorySection: View {
+struct HistoryPage: View {
+    @ObservedObject var settings: SettingsManager
+
+    var body: some View {
+        SettingsPageScaffold {
+            HistorySection(settings: settings)
+        }
+    }
+}
+
+private struct HistorySection: View {
     @ObservedObject var settings: SettingsManager
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        SectionBlock(label: "History") {
+        SectionBlock(label: "Keep") {
             SettingsCard(scheme: scheme) {
                 HistoryLimitRow(current: settings.historyMaxEntries, resetCount: settings.resetCount, scheme: scheme) {
                     settings.updateHistoryMaxEntries($0)
