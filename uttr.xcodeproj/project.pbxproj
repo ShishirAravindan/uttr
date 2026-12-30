@@ -31,6 +31,8 @@
 		6AF2A0022E9B000000000001 /* TranscriptionProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF2A0012E9B000000000001 /* TranscriptionProvider.swift */; };
 		6AF2A0042E9B000000000001 /* FluidAudioProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF2A0032E9B000000000001 /* FluidAudioProvider.swift */; };
 		AA1100022E9B000000000001 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100012E9B000000000001 /* DesignTokens.swift */; };
+		BB5100122E9B000000000001 /* MarkGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB5100112E9B000000000001 /* MarkGeometry.swift */; };
+		BB5100022E9B000000000001 /* MarkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB5100012E9B000000000001 /* MarkView.swift */; };
 		AA1100042E9B000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA1100032E9B000000000001 /* Assets.xcassets */; };
 		AB1300022E9B000000000001 /* AudioDeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1300012E9B000000000001 /* AudioDeviceManager.swift */; };
 		AE1600022E9B000000000001 /* TextCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1600012E9B000000000001 /* TextCleanup.swift */; };
@@ -88,6 +90,8 @@
 		6AF2A0012E9B000000000001 /* TranscriptionProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptionProvider.swift; path = Swift/Transcription/TranscriptionProvider.swift; sourceTree = "<group>"; };
 		6AF2A0032E9B000000000001 /* FluidAudioProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FluidAudioProvider.swift; path = Swift/Transcription/FluidAudioProvider.swift; sourceTree = "<group>"; };
 		AA1100012E9B000000000001 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DesignTokens.swift; path = Swift/Design/DesignTokens.swift; sourceTree = "<group>"; };
+		BB5100112E9B000000000001 /* MarkGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkGeometry.swift; path = Swift/Design/MarkGeometry.swift; sourceTree = "<group>"; };
+		BB5100012E9B000000000001 /* MarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkView.swift; path = Swift/Design/MarkView.swift; sourceTree = "<group>"; };
 		AA1100032E9B000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AB1300012E9B000000000001 /* AudioDeviceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AudioDeviceManager.swift; path = Swift/AudioDeviceManager.swift; sourceTree = "<group>"; };
 		AE1600012E9B000000000001 /* TextCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TextCleanup.swift; path = Swift/Cleanup/TextCleanup.swift; sourceTree = "<group>"; };
@@ -186,6 +190,8 @@
 				6AF2A0012E9B000000000001 /* TranscriptionProvider.swift */,
 				6AF2A0032E9B000000000001 /* FluidAudioProvider.swift */,
 				AA1100012E9B000000000001 /* DesignTokens.swift */,
+				BB5100112E9B000000000001 /* MarkGeometry.swift */,
+				BB5100012E9B000000000001 /* MarkView.swift */,
 				AA1100032E9B000000000001 /* Assets.xcassets */,
 			);
 			sourceTree = "<group>";
@@ -332,6 +338,8 @@
 				6AF2A0022E9B000000000001 /* TranscriptionProvider.swift in Sources */,
 				6AF2A0042E9B000000000001 /* FluidAudioProvider.swift in Sources */,
 				AA1100022E9B000000000001 /* DesignTokens.swift in Sources */,
+				BB5100122E9B000000000001 /* MarkGeometry.swift in Sources */,
+				BB5100022E9B000000000001 /* MarkView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
