@@ -7,6 +7,7 @@ struct SpeechPipelineTests {
         await boundsAndStaleAudio()
         await failedReads()
         await skipQueuedAudio()
+        await sectionStatus()
         print("Speech pipeline tests passed")
     }
 
@@ -74,6 +75,29 @@ struct SpeechPipelineTests {
         precondition(pipe.progress?.index == 2 && pipe.isActive)
         player.finishOne()
         precondition(outcomes == [.finished] && !pipe.isActive)
+    }
+
+    @MainActor
+    static func sectionStatus() async {
+        let player = FakeSpeechPlayer()
+        let pipe = SpeechPipeline(player: player)
+        var sections: [SpeechSection] = []
+        var canSkip: [Bool] = []
+        pipe.onProgress = {
+            guard let section = $0.status.section, section != sections.last else { return }
+            sections.append(section)
+            canSkip.append($0.status.canSkip)
+        }
+        pipe.speak(["first", "second", "third"], synthesize: { _ in
+            SpeechClip(samples: [0.01], sampleRate: 24_000)
+        }) { _ in }
+        await waitUntil { player.queued.count == 2 }
+        player.finishOne()
+        pipe.skip()
+        precondition(sections == (1...3).map { SpeechSection(number: $0, count: 3) })
+        precondition(canSkip == [true, true, false])
+        precondition(!SpeechStatus(isBuffering: false).canSkip)
+        pipe.stop()
     }
 
     @MainActor

@@ -410,6 +410,21 @@ extension CoordinationTests {
         precondition(statuses == [.readingSelection, .buffering(nil), .playing(section), nil])
         h.coordinator.shutDown()
         await settle()
+
+        // A change of section alone is published, and the last section can't be skipped.
+        let sectioned = Harness()
+        await sectioned.startReading()
+        var titles: [String] = []
+        sectioned.coordinator.onReadAloudPlaybackChanged = { titles.append($0?.title ?? "idle") }
+        for number in [1, 2, 2] {
+            sectioned.coordinator.updateReadAloudPlayback(
+                SpeechStatus(isBuffering: false, section: SpeechSection(number: number, count: 2)))
+        }
+        sectioned.coordinator.skipReadAloud()
+        precondition(sectioned.skips == 0)
+        sectioned.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false))
+        precondition(titles == ["1 of 2", "2 of 2", "Reading"])
+        sectioned.coordinator.stopReadAloud()
     }
 
     /// Both selection shortcuts answer the press, before the selection arrives.
