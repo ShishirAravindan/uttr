@@ -11,7 +11,7 @@ final class MarkView: NSView {
         let state: MarkState
         let layer: CALayer
         /// When the state's motion began, kept so rebuilding doesn't replay it.
-        let start: CFTimeInterval
+        var start: CFTimeInterval
         let fadeStart: CFTimeInterval
         let fadeDuration: CFTimeInterval
     }
@@ -93,6 +93,30 @@ final class MarkView: NSView {
         }
 
         install(state, start: fadeStart, fadeStart: fadeStart, fadeDuration: fadeDuration)
+    }
+
+    /// Loading becomes rest without a blank frame: the outer dots turn into the eyes.
+    func resolveLoadingToRest() {
+        let now = now()
+        guard var current = content, current.state == .loading, !reducesMotion(),
+              visibility(of: current, at: now) >= 0.05 else {
+            show(.rest)
+            return
+        }
+        let dots = (current.layer.sublayers ?? []).dropFirst().map { dot -> (y: CGFloat, alpha: Float) in
+            let shown = dot.presentation() ?? dot
+            let lift = shown.value(forKeyPath: "transform.translation.y") as? CGFloat ?? 0
+            return (MarkGeometry.dotY + lift, shown.opacity)
+        }
+        transaction {
+            current.layer.sublayers?.forEach { $0.removeFromSuperlayer() }
+            addLaunch(to: current.layer, from: dots, at: now)
+        }
+        current = Content(state: .rest, layer: current.layer, start: now,
+                          fadeStart: current.fadeStart, fadeDuration: current.fadeDuration)
+        content = current
+        applyInk()
+        applyScale()
     }
 
     private func install(_ state: MarkState, start: CFTimeInterval,
@@ -319,6 +343,29 @@ final class MarkView: NSView {
                     times: [0, 0.65, 1], duration: 0.46, at: start, timing: .easeOut)
             animate(warning, "opacity", [0.4, 1, 1], times: [0, 0.65, 1], duration: 0.46, at: start, timing: .easeOut)
         }
+    }
+
+    /// Continuous Smile: from wherever the three loading dots are to the face at rest.
+    private func addLaunch(to container: CALayer, from dots: [(y: CGFloat, alpha: Float)], at start: CFTimeInterval) {
+        let parts = face()
+        parts.forEach(container.addSublayer)
+        guard dots.count == 3 else { return }
+        let easeOut = CAMediaTimingFunction(controlPoints: 0.215, 0.61, 0.355, 1)
+        animate(parts[0], "opacity", [0.68, 1], duration: 0.38, at: start, timing: easeOut)
+        animate(parts[0], "lineWidth", [2.4, MarkGeometry.bowlWidth], duration: 0.38, at: start, timing: easeOut)
+        for (eye, side) in zip(parts.dropFirst(), 0...1) {
+            let from = dots[side * 2]
+            animate(eye, "path", [
+                MarkGeometry.eye(x: MarkGeometry.dotX[side * 2], y: from.y, growth: 0.001),
+                MarkGeometry.eye(x: MarkGeometry.eyeX[side])
+            ], duration: 0.38, at: start, timing: easeOut)
+            animate(eye, "opacity", [from.alpha, 1], duration: 0.38, at: start, timing: easeOut)
+        }
+        let middle = dot(x: MarkGeometry.dotX[1], y: dots[1].y)
+        middle.opacity = 0
+        container.addSublayer(middle)
+        animate(middle, "opacity", [dots[1].alpha, dots[1].alpha], duration: 0.38 / 2.6, at: start, timing: .linear)
+        animate(middle, "transform", [pose(), pose(scale: 0.001)], duration: 0.38 / 2.6, at: start, timing: .linear)
     }
 
     // MARK: - Layers

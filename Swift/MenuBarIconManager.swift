@@ -43,6 +43,14 @@ class MenuBarIconManager: ObservableObject {
         show(.loading)
     }
 
+    /// The speech model became ready: loading resolves into the face.
+    func playLaunchTransition() {
+        logger.log("[MenuBarIconManager] Playing launch transition", level: .debug)
+        iconGeneration += 1
+        mark.resolveLoadingToRest()
+        describe(.rest)
+    }
+
     /// Transition to ready state (the mark at rest)
     func setReadyState() {
         show(.rest)

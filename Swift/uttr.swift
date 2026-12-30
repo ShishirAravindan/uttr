@@ -231,7 +231,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                     self.updateProviderStatus()
                     if needsDownload { self.notificationManager?.showModelDownloaded() }
                     if (self.coordinator?.phase ?? .ready) == .ready {
-                        self.menuBarIconManager?.setReadyState()
+                        self.menuBarIconManager?.playLaunchTransition()
                     }
                 }
             } catch {
