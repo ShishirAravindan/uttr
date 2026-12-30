@@ -71,12 +71,13 @@ on the recording and hardware.
 2. Press the hotkey to **start recording** (menu bar icon changes)
 3. Speak clearly into your microphone
 4. Press the hotkey again to **stop recording**
-5. Transcribed text is automatically pasted at your cursor
+5. Transcribed text is automatically pasted at your cursor. If you switched apps
+   meanwhile, it stays on the clipboard and you hear Tink instead of Submarine
 
 ### Read Aloud
 
 Select text in any app and press `⌥R` to hear it. Press `⌥R` again to stop. The
-menu-bar icon shows a speaker while it reads, and History keeps what was read.
+menu-bar icon shows loading until the voice starts, then a speaker while it reads, and History keeps what was read.
 uttr reads the selection by copying it and then restores your clipboard (every
 item and format, unless you copied something new meanwhile), so it
 needs the same Accessibility permission as pasting. Dictation comes first, then

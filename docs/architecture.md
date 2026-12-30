@@ -13,7 +13,8 @@ Silicon. Model preparation can download files; transcription itself runs locally
 `ActionCoordinator` (`Swift/Coordination/`), which runs the recording-to-paste flow:
 
 1. Launch or a provider change calls `prepare()` to download/load the selected
-   model. Recording is blocked until `isProviderReady` is true.
+   model. Recording is blocked until the model is ready. After a failed
+   load, the next recording shortcut loads it again.
 2. The registered hotkey starts `AudioRecorder`. A second invocation stops capture
    and hands back a temporary WAV at the input's native format.
 3. A coordinator-owned task calls `FluidAudioProvider.transcribe(audioFileURL:)`.
@@ -50,8 +51,10 @@ their own rule.
 Ignored hotkeys give a brief dip of the menu-bar icon and no sound. A selection read
 that was cancelled finishes its clipboard round trip before the next read starts, so
 reads never overlap. The icon is derived from the state: it shows recording,
-processing, transforming, or speaking, and a finished run flashes its result only
-when nothing else is using the icon. A background dictation still cleaning up makes
+processing, transforming, loading, or speaking. ⌥C shows transforming and ⌥R shows
+loading from the press, before the selection arrives. Loading stays until speech is
+heard, and returns if playback pauses to buffer for 0.3 s. A finished run flashes its
+result only when nothing else is using the icon. A background dictation still cleaning up makes
 ⌥C ignored. A model that is still loading refuses a recording before anything else
 is stopped. On quit the coordinator cancels every run; a transcript that was being
 cleaned is saved to history as it was. The hotkey channel carries press and release
