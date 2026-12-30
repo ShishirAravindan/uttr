@@ -27,7 +27,7 @@ final class MenuBarFeedback: ActionFeedback {
         case .recording: icon.setRecordingState()
         case .processing: icon.setProcessingState()
         case .transforming: icon.setTransformingState()
-        case .loadingVoice: icon.setLoadingState()
+        case .loading: icon.setLoadingState()
         case .speaking: icon.setSpeakingState()
         }
     }

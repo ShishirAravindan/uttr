@@ -351,7 +351,7 @@ extension CoordinationTests {
         reader.selections[0].open("first selection")
         await settle()
         precondition(reader.preparedVoices == ["first"], "the shortcut snapshots the selected voice")
-        precondition(reader.coordinator.phase == .loadingVoice && reader.history.isEmpty)
+        precondition(reader.coordinator.phase == .loading && reader.history.isEmpty)
         reader.voiceGates[0].open(())
         await settle()
         precondition(reader.spoken == ["first selection"] && reader.history == ["readAloud:first selection"])
