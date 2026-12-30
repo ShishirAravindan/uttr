@@ -144,7 +144,7 @@ class SettingsManager: ObservableObject {
 
     @Published var hotkeyKeyCode: Int = 37  // L key
     @Published var hotkeyModifiers: [String] = ["option"]
-    @Published var providerStatus: String = "Loading…"
+    @Published var speechModelStatus = SpeechModelStatus.loading(retryHint: false)
     @Published var historyMaxEntries: Int = HistoryManager.defaultMaxEntries
     @Published private(set) var readAloudVoice: ReadAloudVoice = .kokoro
     @Published var readAloudHotkey: HotkeyConfig = .defaultReadAloud

@@ -3,6 +3,7 @@ import SwiftUI
 struct DictatePage: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject var settings: SettingsManager
+    let onRetry: () -> Void
     @StateObject private var audioDevices = AudioDeviceManager()
     @Environment(\.colorScheme) private var scheme
 
@@ -24,21 +25,61 @@ struct DictatePage: View {
                     }
                     RowDivider(scheme: scheme)
                     SettingRow(label: "Model", scheme: scheme) {
+                        StatusDot(state: modelStatus.0, description: modelStatus.1)
                         ProviderMenu(selection: $settings.transcriptionProviderID, scheme: scheme) {
                             settings.updateTranscriptionProvider($0)
                         }
                     }
-                    RowDivider(scheme: scheme)
-                    SettingRow(label: "Model status", scheme: scheme) {
-                        Text(settings.providerStatus)
-                            .font(.system(size: 12))
-                            .foregroundColor(.textSecondary(for: scheme))
-                    }
+                    modelProgressRow
                     RowDivider(scheme: scheme)
                     tidyToggle
                 }
             }
         }
+    }
+
+    private var modelStatus: (StatusDot.State, String) {
+        switch settings.speechModelStatus {
+        case .loading: return (.busy, "Loading…")
+        case .downloading: return (.busy, "Downloading")
+        case .ready: return (.ok, "Loaded · ~600 MB")
+        case .failed: return (.bad, "Failed")
+        }
+    }
+
+    @ViewBuilder
+    private var modelProgressRow: some View {
+        switch settings.speechModelStatus {
+        case .ready:
+            EmptyView()
+        case .loading(let retryHint):
+            RowDivider(scheme: scheme)
+            SettingRow(label: "Model status", scheme: scheme) {
+                statusText(retryHint ? "Loading… (try again in a moment)" : "Loading…")
+            }
+        case .downloading(let percent):
+            RowDivider(scheme: scheme)
+            SettingRow(label: "Model download", scheme: scheme) {
+                ProgressView(value: Double(percent), total: 100)
+                    .frame(width: 140)
+                    .accessibilityLabel("Model download progress")
+                statusText("\(percent)% of ~600 MB")
+            }
+        case .failed(let reason):
+            RowDivider(scheme: scheme)
+            SettingRow(label: "Model status", scheme: scheme) {
+                statusText("Failed — \(reason)")
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Retry", action: onRetry)
+            }
+        }
+    }
+
+    private func statusText(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .monospacedDigit()
+            .foregroundColor(.textSecondary(for: scheme))
     }
 
     private var tidyToggle: some View {

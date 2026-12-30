@@ -8,7 +8,8 @@ protocol TranscriptionProvider: AnyObject {
     /// Whether the model files are already on this Mac.
     var isDownloaded: Bool { get }
     /// Called at app launch, on provider change, and to retry a failed load. Idempotent.
-    func prepare() async throws
+    /// `onProgress` reports arrive in order.
+    func prepare(onProgress: @escaping @MainActor (SpeechModelStatus) -> Void) async throws
     /// Transcribe a WAV file at the recorder's native sample rate.
     func transcribe(audioFileURL: URL) async throws -> String
     /// Called when switching away from this provider. Releases models/processes.

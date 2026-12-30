@@ -42,9 +42,19 @@ class FluidAudioProvider: TranscriptionProvider {
         self.version = version
     }
 
-    func prepare() async throws {
+    func prepare(onProgress: @escaping @MainActor (SpeechModelStatus) -> Void) async throws {
         logger.log("Downloading/loading \(version.displayName) models…", level: .info)
-        let models = try await AsrModels.downloadAndLoad(version: version.asrVersion)
+        let models = try await AsrModels.downloadAndLoad(version: version.asrVersion) { progress in
+            let step: SpeechModelStatus.Step
+            switch progress.phase {
+            case .listing: step = .listingFiles
+            case .downloading(_, let totalFiles): step = .downloading(totalFiles: totalFiles)
+            case .compiling: step = .compiling
+            }
+            let status = SpeechModelStatus.during(step, fraction: progress.fractionCompleted)
+            // FluidAudio calls from any queue; the main queue keeps the order.
+            DispatchQueue.main.async { MainActor.assumeIsolated { onProgress(status) } }
+        }
         asr = AsrManager(config: .default, models: models)
         logger.log("\(displayName) ready", level: .info)
     }

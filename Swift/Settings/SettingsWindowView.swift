@@ -5,6 +5,7 @@ struct SettingsWindowView: View {
     @ObservedObject var settings: SettingsManager
     let permissions: PermissionManager
     let voices: ReadAloudVoices
+    let onRetrySpeechModel: () -> Void
 
     var body: some View {
         NavigationSplitView(columnVisibility: $model.columnVisibility) {
@@ -34,7 +35,7 @@ struct SettingsWindowView: View {
         switch model.page {
         case .general: GeneralPage(permissions: permissions)
         case .history: HistoryPage(settings: settings)
-        case .dictate: DictatePage(model: model, settings: settings)
+        case .dictate: DictatePage(model: model, settings: settings, onRetry: onRetrySpeechModel)
         case .instruct: InstructPage(model: model, settings: settings)
         case .readAloud: ReadAloudPage(model: model, settings: settings, voices: voices)
         case .advanced: AdvancedPage(model: model, settings: settings, voices: voices)

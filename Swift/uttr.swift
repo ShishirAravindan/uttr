@@ -55,7 +55,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
     private var textCleanup: TextCleanup?
     private var coordinator: ActionCoordinator?
 
-    private var speechModel = SpeechModelState.loading
+    /// Goes up whenever a load starts or is abandoned, so a stale one can't report.
+    private var speechModelLoad = 0
+
+    private var speechModel: SpeechModelState {
+        switch settingsManager.speechModelStatus {
+        case .loading, .downloading: return .loading
+        case .ready: return .ready
+        case .failed: return .failed
+        }
+    }
 
     // MARK: - App Lifecycle
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -207,8 +216,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
     }
 
     private func startTranscriptionProvider() {
-        speechModel = .loading
-        settingsManager.providerStatus = "Loading…"
+        speechModelLoad += 1
+        let load = speechModelLoad
+        settingsManager.speechModelStatus = .loading(retryHint: false)
         MainActor.assumeIsolated {
             if (coordinator?.phase ?? .ready) == .ready { menuBarIconManager?.setLoadingState() }
         }
@@ -216,12 +226,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
             guard let self, let provider = self.transcriptionProvider else { return }
             let needsDownload = !provider.isDownloaded
             do {
-                try await provider.prepare()
+                try await provider.prepare { progress in
+                    guard load == self.speechModelLoad else { return }
+                    let status = self.settingsManager.speechModelStatus
+                    let updated = status.updated(with: progress)
+                    if updated != status { self.settingsManager.speechModelStatus = updated }
+                }
                 await MainActor.run {
-                    guard self.transcriptionProvider === provider else { return }
-                    self.speechModel = .ready
+                    guard load == self.speechModelLoad else { return }
+                    self.settingsManager.speechModelStatus = .ready
                     self.logger?.log("Transcription provider ready: \(provider.displayName)", level: .info)
-                    self.updateProviderStatus()
                     if needsDownload { self.notificationManager?.showModelDownloaded() }
                     if (self.coordinator?.phase ?? .ready) == .ready {
                         self.menuBarIconManager?.playLaunchTransition()
@@ -229,10 +243,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                 }
             } catch {
                 await MainActor.run {
-                    guard self.transcriptionProvider === provider else { return }
-                    self.speechModel = .failed
+                    guard load == self.speechModelLoad else { return }
+                    self.settingsManager.speechModelStatus = .failed(error.localizedDescription)
                     self.logger?.log("Failed to prepare transcription provider: \(error)", level: .error)
-                    self.settingsManager.providerStatus = "Failed — \(error.localizedDescription)"
                     self.notificationManager?.showAppInitializationError("Failed to prepare transcription provider")
                     if (self.coordinator?.phase ?? .ready) == .ready {
                         self.menuBarIconManager?.showErrorState()
@@ -242,8 +255,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         }
     }
 
-    private func updateProviderStatus() {
-        settingsManager.providerStatus = "Loaded · ~600 MB"
+    /// The Retry button in Settings; the same load ⌥L retries with.
+    private func retryTranscriptionProvider() {
+        guard speechModel == .failed else { return }
+        startTranscriptionProvider()
     }
 
     private func setupMenuBar() {
@@ -368,7 +383,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                 currentPhase: { [weak self] in self?.coordinator?.phase ?? .ready },
                 speechModel: { [weak self] in self?.speechModel ?? .loading },
                 onModelLoading: { [weak self] in
-                    self?.settingsManager.providerStatus = "Loading… (try again in a moment)"
+                    guard let settings = self?.settingsManager, case .loading = settings.speechModelStatus else { return }
+                    settings.speechModelStatus = .loading(retryHint: true)
                 }
             )
             let coordinator = ActionCoordinator(services: services, feedback: feedback)
@@ -405,7 +421,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
             let model = SettingsModel(settings: settingsManager)
             let hostingController = NSHostingController(
                 rootView: SettingsWindowView(model: model, settings: settingsManager, permissions: permissionManager,
-                                             voices: MainActor.assumeIsolated { readAloudVoices })
+                                             voices: MainActor.assumeIsolated { readAloudVoices },
+                                             onRetrySpeechModel: { [weak self] in self?.retryTranscriptionProvider() })
             )
             // The default options would size the window to the page; bridging adds the sidebar button and title.
             hostingController.sizingOptions = [.minSize]
@@ -460,7 +477,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         logger?.log("Settings changed, swapping transcription provider", level: .info)
         hotkeyManager?.refreshHotkeyConfiguration()
 
-        settingsManager.providerStatus = "Loading…"
+        speechModelLoad += 1
+        settingsManager.speechModelStatus = .loading(retryHint: false)
         Task { [weak self] in
             guard let self else { return }
             await self.transcriptionProvider?.teardown()
