@@ -508,7 +508,7 @@ extension CoordinationTests {
         await settle()
         h.selections[0].open("speaking now")
         await settle()
-        h.providerReady = false
+        h.speechModel = .loading
         h.coordinator.request(.toggleRecord)
         precondition(h.feedback.modelLoadingCount == 1 && h.stops == 0 && h.captures == 0)
         precondition(h.coordinator.state.phase == .speaking)
@@ -593,7 +593,8 @@ final class FakeFeedback: ActionFeedback {
 
 @MainActor
 final class Harness {
-    var providerReady = true
+    var speechModel = SpeechModelState.ready
+    var modelRetries = 0
     var cleanDictation = false
     var failLocalCleanup = false
     var cleanupModel = "apple"
@@ -630,7 +631,8 @@ final class Harness {
         let logger = Logger(writer: LogWriter(fileURL: FileManager.default.temporaryDirectory
             .appendingPathComponent("uttr-coordination-tests-\(UUID().uuidString).log")))
         let services = ActionServices(
-            providerReady: { [unowned self] in providerReady },
+            speechModel: { [unowned self] in speechModel },
+            retrySpeechModel: { [unowned self] in modelRetries += 1; speechModel = .loading },
             startCapture: { [unowned self] in captures += 1 },
             stopCapture: { URL(fileURLWithPath: "/tmp/uttr-fake-recording.wav") },
             transcribe: { [unowned self] _ in

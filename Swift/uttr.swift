@@ -62,7 +62,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
     private var textCleanup: TextCleanup?
     private var coordinator: ActionCoordinator?
 
-    private var isProviderReady = false
+    private var speechModel = SpeechModelState.loading
 
     // MARK: - App Lifecycle
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -214,7 +214,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
     }
 
     private func startTranscriptionProvider() {
-        isProviderReady = false
+        speechModel = .loading
         settingsManager.providerStatus = "Loading…"
         if MainActor.assumeIsolated({ coordinator?.phase ?? .ready }) == .ready {
             menuBarIconManager?.setLoadingState()
@@ -224,7 +224,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
             do {
                 try await provider.prepare()
                 await MainActor.run {
-                    self.isProviderReady = true
+                    guard self.transcriptionProvider === provider else { return }
+                    self.speechModel = .ready
                     self.logger?.log("Transcription provider ready: \(provider.displayName)", level: .info)
                     self.updateProviderStatus()
                     self.notificationManager?.showAppInitializationSuccess()
@@ -234,6 +235,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                 }
             } catch {
                 await MainActor.run {
+                    guard self.transcriptionProvider === provider else { return }
+                    self.speechModel = .failed
                     self.logger?.log("Failed to prepare transcription provider: \(error)", level: .error)
                     self.settingsManager.providerStatus = "Failed — \(error.localizedDescription)"
                     self.notificationManager?.showAppInitializationError("Failed to prepare transcription provider")
@@ -313,7 +316,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
             readAloud = speech
 
             let services = ActionServices(
-                providerReady: { [weak self] in self?.isProviderReady ?? false },
+                speechModel: { [weak self] in self?.speechModel ?? .loading },
+                retrySpeechModel: { [weak self] in self?.startTranscriptionProvider() },
                 startCapture: { try recorder.startRecording() },
                 stopCapture: { recorder.stopRecording() },
                 transcribe: { [weak self] url in
@@ -369,7 +373,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                 icon: icon,
                 notifications: notifications,
                 currentPhase: { [weak self] in self?.coordinator?.phase ?? .ready },
-                isModelReady: { [weak self] in self?.isProviderReady ?? false },
+                speechModel: { [weak self] in self?.speechModel ?? .loading },
                 onModelLoading: { [weak self] in
                     self?.settingsManager.providerStatus = "Loading… (try again in a moment)"
                 }

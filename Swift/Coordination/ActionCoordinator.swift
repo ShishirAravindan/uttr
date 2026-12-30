@@ -36,6 +36,10 @@ enum ReadAloudPlayback: Equatable {
     }
 }
 
+enum SpeechModelState {
+    case loading, ready, failed
+}
+
 enum CleanupAction { case dictation, selection }
 
 enum Delivery: Equatable {
@@ -59,7 +63,8 @@ protocol ActionFeedback: AnyObject {
 @MainActor
 struct ActionServices {
     typealias VoicePreparation = @MainActor (() -> Void) async -> Void
-    var providerReady: @MainActor () -> Bool
+    var speechModel: @MainActor () -> SpeechModelState
+    var retrySpeechModel: @MainActor () -> Void
     var startCapture: @MainActor () throws -> Void
     var stopCapture: @MainActor () -> URL?
     var transcribe: @MainActor (URL) async throws -> String
@@ -261,9 +266,16 @@ final class ActionCoordinator {
     private func refusal(for request: ActionRequest) -> (() -> Void)? {
         switch request {
         case .toggleRecord:
-            guard state != .capturing, !services.providerReady() else { return nil }
-            logger.log("Recording blocked — transcription model still loading", level: .warning)
-            return { [feedback] in feedback.modelLoading() }
+            guard state != .capturing else { return nil }
+            switch services.speechModel() {
+            case .ready: return nil
+            case .loading:
+                logger.log("Recording blocked — transcription model still loading", level: .warning)
+                return { [feedback] in feedback.modelLoading() }
+            case .failed:
+                logger.log("Recording blocked — retrying the transcription model", level: .warning)
+                return { [services] in services.retrySpeechModel() }
+            }
         case .instruct:
             if !services.accessibilityGranted() {
                 return { [self] in conclude(nil, .failure("Cleanup needs Accessibility permission")) }
