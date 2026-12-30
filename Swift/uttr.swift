@@ -221,6 +221,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         }
         Task { [weak self] in
             guard let self, let provider = self.transcriptionProvider else { return }
+            let needsDownload = !provider.isDownloaded
             do {
                 try await provider.prepare()
                 await MainActor.run {
@@ -228,7 +229,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                     self.speechModel = .ready
                     self.logger?.log("Transcription provider ready: \(provider.displayName)", level: .info)
                     self.updateProviderStatus()
-                    self.notificationManager?.showAppInitializationSuccess()
+                    if needsDownload { self.notificationManager?.showModelDownloaded() }
                     if (self.coordinator?.phase ?? .ready) == .ready {
                         self.menuBarIconManager?.playStartupAnimation()
                     }

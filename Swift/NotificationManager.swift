@@ -13,10 +13,10 @@ class NotificationManager: ObservableObject {
     }
     
     // MARK: - Public Methods
-    func showAppInitializationSuccess() {
+    func showModelDownloaded() {
         DispatchQueue.main.async {
-            self.logger.log("App initialization success", level: .debug)
-            self.playAppStartSound()
+            self.logger.log("Model downloaded", level: .debug)
+            self.playModelDownloadedSound()
         }
     }
     
@@ -63,7 +63,7 @@ class NotificationManager: ObservableObject {
     }
 
     // MARK: - Private Methods
-    private func playAppStartSound() {
+    private func playModelDownloadedSound() {
         if let sound = NSSound(named: "Ping") {
             sound.play()
             logger.log("Played 'Ping' success sound", level: .debug)
