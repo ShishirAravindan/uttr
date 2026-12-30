@@ -86,9 +86,9 @@ needs the same Accessibility permission as pasting. Dictation comes first, then
 `⌥C`, then read-aloud: starting a recording or `⌥C` stops speech, and a shortcut
 that can't run right now is ignored with a brief dip of the menu-bar icon.
 
-While a read is active, click the menu-bar icon to see its state, stop it, or skip
-to the next section when the voice supports skipping. Settings → Read Aloud
-saves one playback speed across voices and app launches. If the System voice is
+While a read is active, [Quick Controls](#quick-controls) shows its progress, and can
+stop it or skip to the next section when the voice reads in sections. One playback
+speed is saved across voices and app launches. If the System voice is
 already speaking, a speed change takes effect on the next read.
 
 **Settings → Read Aloud → Model** lets you choose Kokoro, the macOS System voice,
@@ -120,9 +120,22 @@ in history and reports the error without pasting.
 The history card shows the cleaned text, with the original transcription under
 a disclosure.
 
+### Quick Controls
+
+Click the menu-bar icon. The power button, or `⌘Q`, quits uttr.
+
+| Control | What it does |
+|---------|--------------|
+| **Last result** | Shows the newest dictation or Instruct result; click to copy it |
+| **Original text** | Shows that result's text from before it was changed; click to copy it |
+| **Tidy dictation** | Turns [Tidy Dictation](#tidy-dictation) on or off |
+| **− / +** | Changes playback speed in 0.25× steps, from 0.5× to 2× |
+| **Now reading** | Skips a section or stops reading |
+| **Settings** | Opens the Settings window |
+
 ### Settings
 
-Press `⌘,` or click the gear in the menu-bar popover. Esc closes the window, or
+Press `⌘,` or click **Settings** in Quick Controls. Esc closes the window, or
 first ends text editing or cancels shortcut recording. `⌘B` and the sidebar
 button hide and show the sidebar.
 
@@ -140,7 +153,7 @@ To change a shortcut, click the pencil next to it, then press the new one. It ne
 
 ### History
 
-Open Settings → History, or the History button in the menu-bar popover, to review
+Open Settings → History to review
 recent entries and copy one again. Use it to recover text if automatic insertion
 fails. Each card shows what produced it. **Entries to keep** sets how many there
 are (default 5); lowering it removes the oldest entries and their recordings.

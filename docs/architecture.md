@@ -79,7 +79,7 @@ task owned by `AppDelegate`.
 | `SettingsManager.swift` | YAML persistence, provider/device/hotkey changes |
 | `PermissionManager.swift` | Microphone and Accessibility checks, onboarding, permission refresh |
 | `HistoryManager.swift` | Recent entries labeled by kind, up to the configured limit; JSON persistence; deletes recordings of removed entries; copy/clear APIs |
-| `MenuBarPopoverView.swift` | Menu-bar popover with History, Settings, and Quit buttons, wired through `PopoverViewModel` |
+| `QuickControlsView.swift`, `QuickControls.swift` | The menu-bar Quick Controls panel (last result and original, Tidy dictation, playback speed, reading controls, Settings, Quit), and its speed-step, result and relative-time rules |
 | `Settings/` | Settings window: sidebar, one file per page (General, History, Dictate, Instruct, Read Aloud, Advanced), shared rows, window state that outlives pages, and ⌘B/Esc handling |
 | `MenuBarIconManager.swift`, `NotificationManager.swift` | Status feedback |
 | `Design/MarkView.swift`, `Design/MarkGeometry.swift` | The menu-bar mark, the comma-eyed u: its shapes and Core Animation layers for each state |
