@@ -22,7 +22,7 @@ Silicon. Model preparation can download files; transcription itself runs locally
    shared prompt, returning cleaned text or the transcript for Apple fallback; local server failures save the transcript without pasting ([Cleanup](cleanup.md)).
 5. The coordinator queues a history update and delivers the text. Delivery checks
    that the app in front is still the one the action started in; if not, nothing is
-   pasted, the text is left on the clipboard, and the menu-bar icon flashes a clipboard symbol instead of the checkmark. Otherwise `PasteManager` uses the
+   pasted, the text is left on the clipboard, and the menu-bar icon flashes a clipboard instead of the tick. Otherwise `PasteManager` uses the
    clipboard and simulated `Cmd+V` events. The menu-bar icon and sounds report the
    outcome.
 
@@ -81,6 +81,7 @@ task owned by `AppDelegate`.
 | `MenuBarPopoverView.swift` | Menu-bar popover with History, Settings, and Quit buttons, wired through `PopoverViewModel` |
 | `SettingsWindowView.swift`, `SettingsTabView.swift`, `HomeTabView.swift` | Settings, permissions, and history UI |
 | `MenuBarIconManager.swift`, `NotificationManager.swift` | Status feedback |
+| `Design/MarkView.swift`, `Design/MarkGeometry.swift` | The menu-bar mark, the comma-eyed u: its shapes and Core Animation layers for each state |
 | `Transcription/TranscriptionProvider.swift` | Provider protocol and factory |
 | `Transcription/FluidAudioProvider.swift` | Parakeet v2/v3 preparation, inference, teardown |
 | `Cleanup/TextCleanup.swift`, `Cleanup/AppleCleanupBackend.swift`, `Cleanup/LocalCleanupBackend.swift` | Apple and loopback server text cleanup. See [Cleanup](cleanup.md). |

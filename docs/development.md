@@ -95,7 +95,7 @@ set, the output is verbose and uncoloured.
 
 ### Debug and Release identity
 
-Debug builds produce **uttr Debug.app** with an amber DEV badge on the wordmark icon
+Debug builds produce **uttr Debug.app** with an amber DEV badge on the comma-eyed u icon
 (D at smaller sizes). A D beside the menu bar icon and the name in About identify
 the running build. `Tools/build.sh --open` opens it from the build directory.
 `Tools/build.sh` stamps both configurations with the latest `vX.Y.Z` tag, unless
@@ -111,7 +111,7 @@ in Xcode. Xcode builds Release unsigned; only a certificate
 named with `--sign-identity` signs it, as the release workflow does. See
 [Release signing](releasing.md#release-signing).
 
-Release builds use **uttr.app** and the original wordmark icon. The existing bundle
+Release builds use **uttr.app** and the icon without the badge. The existing bundle
 IDs stay `io.github.Rakk301.uttr.debug` and `io.github.Rakk301.uttr`, so macOS keeps
 their permission grants separate. Settings and transcription history are shared;
 logs follow the app's bundle name under `~/Library/Logs/`.
