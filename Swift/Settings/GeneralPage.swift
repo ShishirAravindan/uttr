@@ -39,10 +39,10 @@ private struct AboutSection: View {
         SectionBlock(label: "About") {
             SettingsCard(scheme: scheme) {
                 HStack(spacing: 14) {
-                    Text(appName)
-                        .font(.system(size: 22, weight: .medium))
-                        .tracking(-0.88)
-                        .foregroundColor(.textPrimary(for: scheme))
+                    Image(nsImage: NSApplication.shared.applicationIconImage)
+                        .resizable()
+                        .frame(width: 48, height: 48)
+                        .accessibilityLabel(appName)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Version \(appVersion)")
                             .font(.system(size: 12))

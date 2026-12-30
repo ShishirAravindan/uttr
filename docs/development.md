@@ -96,7 +96,7 @@ set, the output is verbose and uncoloured.
 ### Debug and Release identity
 
 Debug builds produce **uttr Debug.app** with an amber DEV badge on the comma-eyed u icon
-(D at smaller sizes). A D beside the menu bar icon and the name in About identify
+(D at smaller sizes). A D beside the menu bar icon and the badged icon in About identify
 the running build. `Tools/build.sh --open` opens it from the build directory.
 `Tools/build.sh` stamps both configurations with the latest `vX.Y.Z` tag, unless
 `--version` or `UTTR_VERSION` is set, so Settings → General → About shows the version the
