@@ -104,6 +104,9 @@ final class ActionCoordinator {
             case .speaking: readAloudPlayback = .buffering(canSkip: false)
             default: readAloudPlayback = nil
             }
+            stallTimer?.cancel()
+            stallTimer = nil
+            if case .speaking = state { awaitingAudio = true } else { awaitingAudio = false }
         }
     }
     private(set) var readAloudPlayback: ReadAloudPlayback? {
@@ -132,17 +135,24 @@ final class ActionCoordinator {
     private var lastPhase: StatusPhase = .ready
     private var cancelled: [Task<Void, Never>] = []
     private var isShutDown = false
+    private let stallDelay: Duration
+    private var stallTimer: Task<Void, Never>?
+    /// Speech has not started, or has paused long enough to show.
+    private var awaitingAudio = false
     private var captureCleanup: (@MainActor (String) async throws -> CleanupResult)?
 
-    init(services: ActionServices, feedback: ActionFeedback, logger: Logger = Logger(componentName: "ActionCoordinator")) {
+    init(services: ActionServices, feedback: ActionFeedback, stallDelay: Duration = .milliseconds(300),
+         logger: Logger = Logger(componentName: "ActionCoordinator")) {
         self.services = services
         self.feedback = feedback
+        self.stallDelay = stallDelay
         self.logger = logger
     }
 
     /// Runs finishing in the background keep the icon busy while the foreground is idle.
     var phase: StatusPhase {
         if state == .idle, !runs.isEmpty { return .processing }
+        if awaitingAudio { return .loading }
         return state.phase
     }
 
@@ -173,6 +183,24 @@ final class ActionCoordinator {
     func updateReadAloudPlayback(isBuffering: Bool, canSkip: Bool) {
         guard case .speaking = state else { return }
         readAloudPlayback = isBuffering ? .buffering(canSkip: canSkip) : .playing(canSkip: canSkip)
+        if isBuffering { startStallTimer() } else {
+            stallTimer?.cancel()
+            stallTimer = nil
+            awaitingAudio = false
+        }
+        sync()
+    }
+
+    /// Short gaps between sections keep the speaking icon.
+    private func startStallTimer() {
+        guard !awaitingAudio, stallTimer == nil else { return }
+        stallTimer = Task { [weak self, stallDelay] in
+            try? await Task.sleep(for: stallDelay)
+            guard let self, !Task.isCancelled else { return }
+            stallTimer = nil
+            awaitingAudio = true
+            sync()
+        }
     }
 
     func skipReadAloud() {
