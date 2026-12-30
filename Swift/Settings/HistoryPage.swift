@@ -107,6 +107,11 @@ private struct HistoryLimitRow: View {
                     .frame(width: 64)
                     .focused($isFocused)
                     .onSubmit(commit)
+                    // Restore before focus leaves, or a half-typed limit deletes entries.
+                    .onExitCommand {
+                        draft = String(current)
+                        isFocused = false
+                    }
                     .accessibilityLabel("History entries to keep")
             }
             if let note {

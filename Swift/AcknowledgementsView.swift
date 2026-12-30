@@ -60,6 +60,13 @@ struct AcknowledgementsView: View {
         }
         .frame(width: 420)
         .background(Color.windowBackground(for: scheme))
+        // Done already has Return, and a button takes only one shortcut.
+        .background {
+            Button("Close") { dismiss() }
+                .keyboardShortcut(.cancelAction)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
     }
 
     private func row(_ project: Project) -> some View {

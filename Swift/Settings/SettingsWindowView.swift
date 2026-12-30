@@ -19,6 +19,7 @@ struct SettingsWindowView: View {
         } detail: {
             page.navigationTitle(model.page.title)
         }
+        .frame(minWidth: 660, minHeight: 390)
         .onChange(of: settings.resetCount) { model.discardDrafts(settings) }
     }
 

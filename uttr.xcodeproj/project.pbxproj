@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		8348BD550C386266D6291C29 /* SettingsWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0DDEC046CEF5CD8348BD55 /* SettingsWindow.swift */; };
 		84B11691BE4613957BC1346A /* SettingsWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F09F8EC4939BEC0B84B11691 /* SettingsWindowView.swift */; };
 		75CFD2BD65CB233B72E5E0C8 /* SettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0355BD833A79359D75CFD2BD /* SettingsModel.swift */; };
 		CAB07A9099E95622B7EB441B /* ShortcutRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9AF8482DB8491EBCAB07A90 /* ShortcutRows.swift */; };
@@ -73,6 +74,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		AA0DDEC046CEF5CD8348BD55 /* SettingsWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsWindow.swift; path = Swift/Settings/SettingsWindow.swift; sourceTree = "<group>"; };
 		F09F8EC4939BEC0B84B11691 /* SettingsWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsWindowView.swift; path = Swift/Settings/SettingsWindowView.swift; sourceTree = "<group>"; };
 		0355BD833A79359D75CFD2BD /* SettingsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsModel.swift; path = Swift/Settings/SettingsModel.swift; sourceTree = "<group>"; };
 		B9AF8482DB8491EBCAB07A90 /* ShortcutRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShortcutRows.swift; path = Swift/Settings/ShortcutRows.swift; sourceTree = "<group>"; };
@@ -166,6 +168,7 @@
 				AF1701412E9B000000000001 /* ReadAloudVoices.swift */,
 				AF1701312E9B000000000001 /* ReadAloudVoice.swift */,
 				BB2200022F00000000000001 /* AcknowledgementsView.swift */,
+				AA0DDEC046CEF5CD8348BD55 /* SettingsWindow.swift */,
 				F09F8EC4939BEC0B84B11691 /* SettingsWindowView.swift */,
 				0355BD833A79359D75CFD2BD /* SettingsModel.swift */,
 				B9AF8482DB8491EBCAB07A90 /* ShortcutRows.swift */,
@@ -335,6 +338,7 @@
 				00AE3B792E42D5EB00CD52A8 /* HistoryManager.swift in Sources */,
 				6A8FDBE52E8E057900D3C68F /* MenuBarPopoverView.swift in Sources */,
 				BB2200012F00000000000001 /* AcknowledgementsView.swift in Sources */,
+				8348BD550C386266D6291C29 /* SettingsWindow.swift in Sources */,
 				84B11691BE4613957BC1346A /* SettingsWindowView.swift in Sources */,
 				75CFD2BD65CB233B72E5E0C8 /* SettingsModel.swift in Sources */,
 				CAB07A9099E95622B7EB441B /* ShortcutRows.swift in Sources */,

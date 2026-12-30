@@ -400,26 +400,25 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         logger?.log("Opening settings window", level: .info)
         closePopover()
 
-        if settingsWindow == nil {
+        let isNew = settingsWindow == nil
+        if isNew {
             let model = SettingsModel(settings: settingsManager)
             let hostingController = NSHostingController(
                 rootView: SettingsWindowView(model: model, settings: settingsManager, permissions: permissionManager,
                                              voices: MainActor.assumeIsolated { readAloudVoices })
             )
-            // Without these SwiftUI resizes the window to fit and drops the sidebar button and title.
-            hostingController.sizingOptions = []
+            // The default options would size the window to the page; bridging adds the sidebar button and title.
+            hostingController.sizingOptions = [.minSize]
             hostingController.sceneBridgingOptions = [.toolbars, .title]
 
             // The toolbar isn't bridged into a window made with NSWindow(contentViewController:).
-            let window = NSWindow(contentRect: .zero,
+            let window = SettingsWindow(contentRect: .zero,
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
+            window.onToggleSidebar = { model.toggleSidebar() }
             window.isReleasedWhenClosed = false
             window.contentViewController = hostingController
-            // Keeps a text field from taking focus, and Esc from the window, on open.
-            window.initialFirstResponder = hostingController.view
             window.setContentSize(NSSize(width: 760, height: 560))
-            window.contentMinSize = NSSize(width: 660, height: 440)
             window.center()
             window.delegate = self
             settingsModel = model
@@ -432,6 +431,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         settingsWindowController?.showWindow(nil)
         settingsWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        // SwiftUI focuses a page's first text field, where stray typing could trim history.
+        if isNew {
+            DispatchQueue.main.async { [weak self] in self?.settingsWindow?.makeFirstResponder(nil) }
+        }
     }
 
     private func dismissIfNoWindows() {
