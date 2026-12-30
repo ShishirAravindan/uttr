@@ -12,13 +12,14 @@ Silicon. Model preparation can download files; transcription itself runs locally
 `AppDelegate` in `Swift/uttr.swift` creates the components and the
 `ActionCoordinator` (`Swift/Coordination/`), which runs the recording-to-paste flow:
 
-1. Launch or a provider change calls `prepare()` to download/load the selected
+1. Launch or a provider change calls `prepare(onProgress:)` to download/load the selected
    model. Recording is blocked until the model is ready. After a failed
-   load, the next recording shortcut loads it again.
+   load, the next recording shortcut, or Retry
+   in Settings, loads it again.
 2. The registered hotkey starts `AudioRecorder`. A second invocation stops capture
    and hands back a temporary WAV at the input's native format.
 3. A coordinator-owned task calls `FluidAudioProvider.transcribe(audioFileURL:)`.
-4. If Clean up dictation is on, the coordinator runs `TextCleanup` with the
+4. If Tidy dictation is on, the coordinator runs `TextCleanup` with the
    shared prompt, returning cleaned text or the transcript for Apple fallback; local server failures save the transcript without pasting ([Cleanup](cleanup.md)).
 5. The coordinator queues a history update and delivers the text. Delivery checks
    that the app in front is still the one the action started in; if not, nothing is
@@ -67,7 +68,7 @@ task owned by `AppDelegate`.
 
 | File under `Swift/` | Responsibility |
 |--------------------|----------------|
-| `uttr.swift` | App lifecycle, component wiring, windows |
+| `uttr.swift` | App lifecycle, component wiring, the one Settings window, speech model loading |
 | `AppUpdates.swift` | Release-only Sparkle controller, consent and coordination with foreground and background actions |
 | `Coordination/ActionPolicy.swift`, `Coordination/ActionCoordinator.swift`, `Coordination/MenuBarFeedback.swift` | Action state, the priority-based policy, run ownership and delivery checks, and the menu-bar/sound feedback driven from state |
 | `AudioRecorder.swift` | AVAudioEngine capture to a native-format temporary WAV; interruption reporting |
@@ -79,10 +80,12 @@ task owned by `AppDelegate`.
 | `PermissionManager.swift` | Microphone and Accessibility checks, onboarding, permission refresh |
 | `HistoryManager.swift` | Recent entries labeled by kind, up to the configured limit; JSON persistence; deletes recordings of removed entries; copy/clear APIs |
 | `MenuBarPopoverView.swift` | Menu-bar popover with History, Settings, and Quit buttons, wired through `PopoverViewModel` |
-| `SettingsWindowView.swift`, `SettingsTabView.swift`, `HomeTabView.swift` | Settings, permissions, and history UI |
+| `Settings/` | Settings window: sidebar, one file per page (General, History, Dictate, Instruct, Read Aloud, Advanced), shared rows, window state that outlives pages, and ⌘B/Esc handling |
 | `MenuBarIconManager.swift`, `NotificationManager.swift` | Status feedback |
 | `Design/MarkView.swift`, `Design/MarkGeometry.swift` | The menu-bar mark, the comma-eyed u: its shapes and Core Animation layers for each state |
 | `Transcription/TranscriptionProvider.swift` | Provider protocol and factory |
+| `Transcription/SpeechModelStatus.swift` | Model loading, download progress, ready, or failed |
+| `DirectorySize.swift` | Allocated size of model folders |
 | `Transcription/FluidAudioProvider.swift` | Parakeet v2/v3 preparation, inference, teardown |
 | `Cleanup/TextCleanup.swift`, `Cleanup/AppleCleanupBackend.swift`, `Cleanup/LocalCleanupBackend.swift` | Apple and loopback server text cleanup. See [Cleanup](cleanup.md). |
 | `Selection/SelectionReader.swift` | Reads the frontmost selection with a Cmd+C round trip, waiting up to about 0.75 s for slow apps and restoring the clipboard unless it changed; used by the coordinator for ⌥R and ⌥C |
@@ -111,7 +114,8 @@ The default is `fluidaudio.parakeet.v3` (multilingual); v2 is English-only. Xcod
 resolves FluidAudio and Yams through Swift Package Manager. See
 [Configuration](configuration.md) for the YAML schema and model-selection behavior.
 
-`prepare()` calls `AsrModels.downloadAndLoad` and creates the `AsrManager`; the first
+`prepare(onProgress:)` calls `AsrModels.downloadAndLoad` and creates the `AsrManager`,
+reporting download progress for Settings; the first
 download is approximately 600 MB. FluidAudio manages its model cache. `transcribe()`
 requires a prepared manager, and `teardown()` calls its cleanup method.
 

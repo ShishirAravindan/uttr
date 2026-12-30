@@ -54,14 +54,16 @@ appear as **uttr Debug** and require their own grants.
 
 1. **Launch the app** — look for the icon in your menu bar
 2. **Grant permissions** — follow the prompts for Microphone and Accessibility
-3. **Wait for the model to finish loading** — Settings shows its status
+3. **Wait for the model to finish loading** — Settings → Dictate shows the download
+   progress and status
 4. **Press your hotkey** (default: `⌥L`) to start recording
 5. **Speak**, then press the hotkey again to stop
 
 On launch, uttr prepares the selected Parakeet model. The first preparation
 downloads roughly 600 MB; later launches reuse FluidAudio's cached files.
 Recording is blocked while the provider is loading. Transcription time depends
-on the recording and hardware.
+on the recording and hardware. If loading fails, Settings → Dictate shows why and
+offers **Retry**; pressing the recording shortcut retries too.
 
 ## Using the App
 
@@ -89,7 +91,7 @@ to the next section when the voice supports skipping. Settings → Read Aloud
 saves one playback speed across voices and app launches. If the System voice is
 already speaking, a speed change takes effect on the next read.
 
-**Settings → Text to Speech** lets you choose Kokoro, the macOS System voice,
+**Settings → Read Aloud → Model** lets you choose Kokoro, the macOS System voice,
 or one of six expressive voices. Expressive voices use local models. Select a
 voice and click **Download** to get its files. The first read with Kokoro
 prepares its FluidAudio model, downloading about 320 MB if needed.
@@ -107,12 +109,12 @@ capitalization are fixed and fillers like "um" removed, keeping your words and
 meaning. If cleanup fails, returns a blank response, or can't run, the selection is left as it was and a
 notification says why. If you switch to another app before the cleaned text is
 ready, it is not pasted; it is left on the clipboard instead. History keeps the
-cleaned text. Apple cleanup needs Apple Intelligence on macOS 26 or later. You can also select a model served by LM Studio on this Mac; see [Cleanup](cleanup.md). Settings → Cleanup selects the model and edits the prompt.
+cleaned text. Apple cleanup needs Apple Intelligence on macOS 26 or later. You can also select a model served by LM Studio on this Mac; see [Cleanup](cleanup.md). Settings → Instruct selects the model and edits the default instruction.
 
-### Clean Up Dictation
+### Tidy Dictation
 
-Settings → Cleanup → **Clean up dictation** (off by default) cleans each
-dictation with the same prompt before pasting it. If Apple cleanup fails or can't run,
+Settings → Dictate → **Tidy dictation** (off by default) cleans each
+dictation with your Instruct model and default instruction before pasting it. If Apple cleanup fails or can't run,
 the transcript is pasted as it was. A local server error saves the original transcript
 in history and reports the error without pasting.
 The history card shows the cleaned text, with the original transcription under
@@ -120,21 +122,29 @@ a disclosure.
 
 ### Settings
 
-Access via menu bar icon → Settings:
+Press `⌘,` or click the gear in the menu-bar popover. Esc closes the window, or
+first ends text editing or cancels shortcut recording. `⌘B` and the sidebar
+button hide and show the sidebar.
 
-| Setting | Description |
-|---------|-------------|
-| **Provider** | Parakeet v3 (multilingual) or v2 (English only) |
-| **Shortcuts** | Click the pencil next to a shortcut, then press the new one. It needs ⌘, ⌥ or ⌃; Esc cancels. Shortcuts pause while you choose. |
-| **Input device** | Use the system default microphone or pin a specific device |
+| Page | What's there |
+|------|--------------|
+| **General** | Permissions, version, and updates |
+| **History** | How many entries to keep, and the entries |
+| **Dictate** | Shortcut, microphone, Parakeet v3 (multilingual) or v2 (English only), and Tidy dictation |
+| **Instruct** | Shortcut, model, and the default instruction |
+| **Read Aloud** | Shortcut, voice, and playback speed |
+| **Advanced** | Local server address, model storage, settings and log files, and reset |
+
+To change a shortcut, click the pencil next to it, then press the new one. It needs
+⌘, ⌥ or ⌃; Esc cancels. Shortcuts pause while you choose.
 
 ### History
 
-Open History from the menu-bar popover to review recent entries and copy one
-again. Use it to recover text if automatic insertion fails. Each card shows what
-produced it. Settings → History sets how many entries are kept (default 5);
-lowering it removes the oldest entries and their recordings. Debug and Release
-share this history and the settings file.
+Open Settings → History, or the History button in the menu-bar popover, to review
+recent entries and copy one again. Use it to recover text if automatic insertion
+fails. Each card shows what produced it. **Entries to keep** sets how many there
+are (default 5); lowering it removes the oldest entries and their recordings.
+Debug and Release share this history and the settings file.
 
 ## Next Steps
 

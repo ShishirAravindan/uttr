@@ -21,7 +21,7 @@ uttr depends directly on six Swift packages:
 
 - **Resolution:** Xcode fetches them, and the packages they depend on, through
   Swift Package Manager. The checked-in `Package.resolved` pins every version.
-- **Acknowledgements:** Settings → About → Acknowledgements credits these six
+- **Acknowledgements:** Settings → General → About → Acknowledgements credits these six
   with their makers and licenses. When a direct dependency is added or removed,
   update the list in `Swift/AcknowledgementsView.swift`.
 
@@ -99,7 +99,7 @@ Debug builds produce **uttr Debug.app** with an amber DEV badge on the comma-eye
 (D at smaller sizes). A D beside the menu bar icon and the name in About identify
 the running build. `Tools/build.sh --open` opens it from the build directory.
 `Tools/build.sh` stamps both configurations with the latest `vX.Y.Z` tag, unless
-`--version` or `UTTR_VERSION` is set, so Settings → About shows the version the
+`--version` or `UTTR_VERSION` is set, so Settings → General → About shows the version the
 build is based on; a build started from Xcode shows the project's placeholder
 version.
 
