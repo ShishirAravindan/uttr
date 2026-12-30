@@ -16,13 +16,16 @@ enum ActionOutcome: Equatable {
 enum ReadAloudPlayback: Equatable {
     case readingSelection
     case loadingVoice
-    case buffering(canSkip: Bool)
-    case playing(canSkip: Bool)
+    case buffering(SpeechSection?)
+    case playing(SpeechSection?)
 
     var canSkip: Bool {
         switch self {
         case .readingSelection, .loadingVoice: return false
-        case .buffering(let canSkip), .playing(let canSkip): return canSkip
+        case .buffering(let section):
+            return SpeechStatus(isBuffering: true, section: section).canSkip
+        case .playing(let section):
+            return SpeechStatus(isBuffering: false, section: section).canSkip
         }
     }
 
@@ -31,7 +34,8 @@ enum ReadAloudPlayback: Equatable {
         case .readingSelection: return "Reading selection…"
         case .loadingVoice: return "Loading voice…"
         case .buffering: return "Buffering…"
-        case .playing: return "Reading aloud"
+        case .playing(let section?): return "\(section.number) of \(section.count)"
+        case .playing(nil): return "Reading"
         }
     }
 }
@@ -106,7 +110,7 @@ final class ActionCoordinator {
             switch state {
             case .readingSelection: readAloudPlayback = .readingSelection
             case .preparingVoice: readAloudPlayback = .loadingVoice
-            case .speaking: readAloudPlayback = .buffering(canSkip: false)
+            case .speaking: readAloudPlayback = .buffering(nil)
             default: readAloudPlayback = nil
             }
             stallTimer?.cancel()
@@ -185,10 +189,10 @@ final class ActionCoordinator {
         }
     }
 
-    func updateReadAloudPlayback(isBuffering: Bool, canSkip: Bool) {
+    func updateReadAloudPlayback(_ status: SpeechStatus) {
         guard case .speaking = state else { return }
-        readAloudPlayback = isBuffering ? .buffering(canSkip: canSkip) : .playing(canSkip: canSkip)
-        if isBuffering { startStallTimer() } else {
+        readAloudPlayback = status.isBuffering ? .buffering(status.section) : .playing(status.section)
+        if status.isBuffering { startStallTimer() } else {
             stallTimer?.cancel()
             stallTimer = nil
             awaitingAudio = false

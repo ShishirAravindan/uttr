@@ -379,6 +379,8 @@ extension CoordinationTests {
         precondition(reader.spoken == ["first selection"] && reader.history == ["readAloud:first selection"])
     }
 
+    static let section = SpeechSection(number: 1, count: 2)
+
     @MainActor
     static func checkReadAloudTransport() async {
         let h = Harness()
@@ -396,16 +398,16 @@ extension CoordinationTests {
         precondition(h.skips == 0)
         h.selections[0].open("two sections")
         await settle()
-        precondition(h.coordinator.readAloudPlayback == .buffering(canSkip: false))
+        precondition(h.coordinator.readAloudPlayback == .buffering(nil))
 
-        h.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        h.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
         h.coordinator.skipReadAloud()
         precondition(h.skips == 1 && h.history.count == 1)
         h.coordinator.stopReadAloud()
-        h.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        h.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
         h.coordinator.skipReadAloud()
         precondition(h.stops == 1 && h.skips == 1 && h.coordinator.state == .idle)
-        precondition(statuses == [.readingSelection, .buffering(canSkip: false), .playing(canSkip: true), nil])
+        precondition(statuses == [.readingSelection, .buffering(nil), .playing(section), nil])
         h.coordinator.shutDown()
         await settle()
     }
@@ -439,27 +441,27 @@ extension CoordinationTests {
         let steady = Harness(stallDelay: .seconds(60))
         await steady.startReading()
         precondition(steady.feedback.renders == [.loading])
-        steady.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        steady.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: true, section: section))
         precondition(steady.feedback.renders == [.loading])
-        steady.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
-        steady.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        steady.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
+        steady.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: true, section: section))
         await settle()
-        steady.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        steady.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
         precondition(steady.feedback.renders == [.loading, .speaking])
         steady.coordinator.stopReadAloud()
 
         // A longer pause shows loading until the voice resumes.
         let stalled = Harness(stallDelay: .milliseconds(10))
         await stalled.startReading()
-        stalled.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
-        stalled.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        stalled.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
+        stalled.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: true, section: section))
         try? await Task.sleep(for: .milliseconds(200))
         precondition(stalled.feedback.renders == [.loading, .speaking, .loading])
-        stalled.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        stalled.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
         precondition(stalled.feedback.renders == [.loading, .speaking, .loading, .speaking])
 
         // Stopping during a gap leaves nothing behind to change the icon.
-        stalled.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        stalled.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: true, section: section))
         stalled.coordinator.stopReadAloud()
         try? await Task.sleep(for: .milliseconds(200))
         precondition(stalled.feedback.renders.last == .ready && stalled.feedback.renders.count == 5)

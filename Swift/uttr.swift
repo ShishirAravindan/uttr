@@ -391,8 +391,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
             coordinator.onReadAloudActivityChanged = { [weak voices] active in
                 voices?.updateReadActivity(active)
             }
-            speech.onPlaybackChanged = { [weak coordinator] isBuffering, canSkip in
-                coordinator?.updateReadAloudPlayback(isBuffering: isBuffering, canSkip: canSkip)
+            speech.onPlaybackChanged = { [weak coordinator] status in
+                coordinator?.updateReadAloudPlayback(status)
             }
             coordinator.onReadAloudPlaybackChanged = { [weak self] in
                 self?.popoverViewModel.readAloudPlayback = $0

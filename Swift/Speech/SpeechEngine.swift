@@ -6,8 +6,7 @@ import AVFoundation
 protocol SpeechEngine: AnyObject {
     var isSpeaking: Bool { get }
     var playbackRate: Double { get set }
-    var isBuffering: Bool { get }
-    var canSkip: Bool { get }
+    var status: SpeechStatus { get }
     var onPlaybackChanged: (() -> Void)? { get set }
     func skip()
     /// Completes the current utterance. Stopping it invalidates completion.
@@ -17,7 +16,6 @@ protocol SpeechEngine: AnyObject {
 }
 
 extension SpeechEngine {
-    var canSkip: Bool { false }
     func skip() {}
 }
 
@@ -33,7 +31,7 @@ final class SystemSpeechEngine: NSObject, SpeechEngine, AVSpeechSynthesizerDeleg
 
     var playbackRate: Double = 1.0
     var isSpeaking: Bool { current != nil }
-    var isBuffering: Bool { isSpeaking && !hasStarted }
+    var status: SpeechStatus { SpeechStatus(isBuffering: isSpeaking && !hasStarted) }
     var onPlaybackChanged: (() -> Void)?
 
     override init() {

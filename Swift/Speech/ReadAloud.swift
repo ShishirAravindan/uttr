@@ -9,7 +9,7 @@ final class ReadAloud {
     private var retiringEngines: [ObjectIdentifier: Task<Void, Never>] = [:]
     private let logger: Logger
 
-    var onPlaybackChanged: ((_ isBuffering: Bool, _ canSkip: Bool) -> Void)?
+    var onPlaybackChanged: ((SpeechStatus) -> Void)?
     var playbackRate = ReadAloudSettings.defaultPlaybackRate {
         didSet { engine.playbackRate = playbackRate }
     }
@@ -39,7 +39,7 @@ final class ReadAloud {
         let engine = self.engine
         engine.onPlaybackChanged = { [weak self, weak engine] in
             guard let self, let engine, self.generation == generation else { return }
-            self.onPlaybackChanged?(engine.isBuffering, engine.canSkip)
+            self.onPlaybackChanged?(engine.status)
         }
         engine.speak(text) { [weak self] outcome in
             guard let self, self.generation == generation else { return }
@@ -49,12 +49,12 @@ final class ReadAloud {
             completion(outcome)
         }
         if self.generation == generation {
-            onPlaybackChanged?(engine.isBuffering, engine.canSkip)
+            onPlaybackChanged?(engine.status)
         }
     }
 
     func skip() {
-        if engine.canSkip { engine.skip() }
+        if engine.status.canSkip { engine.skip() }
     }
 
     func stop() {
