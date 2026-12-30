@@ -11,24 +11,20 @@ struct uttr: App {
     #endif
 
     var body: some Scene {
-        Settings {
-            SettingsWindowView(
-                settings: appDelegate.settingsManager,
-                permissions: appDelegate.permissionManager,
-                voices: appDelegate.readAloudVoices
-            )
-        }
-        .defaultSize(width: 520, height: 580)
-        #if !DEBUG
+        // The app needs a scene, but the Settings window is AppDelegate's so there is only ever one.
+        Settings { EmptyView() }
         .commands {
-            CommandGroup(after: .appSettings) {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { appDelegate.showSettings() }
+                    .keyboardShortcut(",")
+                #if !DEBUG
                 if updates.available {
                     Button("Check for Updates…") { updates.check() }
                         .disabled(!updates.canCheck)
                 }
+                #endif
             }
         }
-        #endif
     }
 }
 
@@ -397,7 +393,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
 
     // MARK: - Window Management
 
-    /// Public entry point used by the popover button and the SwiftUI Settings command.
+    /// Entry point for the app menu’s Settings command.
     func showSettings() {
         openSettingsWindow()
     }
