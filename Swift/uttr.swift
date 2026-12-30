@@ -45,10 +45,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
     private var menuBarIconManager: MenuBarIconManager?
     private var eventMonitor: Any?
 
-    // History window
-    private var historyWindow: NSWindow?
-    private var historyWindowController: NSWindowController?
-
     // Settings window
     private var settingsWindow: NSWindow?
     private var settingsWindowController: NSWindowController?
@@ -130,7 +126,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
 
         // Wire popover callbacks
         popoverViewModel.onOpenSettings   = { [weak self] in self?.openSettingsWindow() }
-        popoverViewModel.onOpenHistory    = { [weak self] in self?.openHistoryWindow() }
+        popoverViewModel.onOpenHistory    = { [weak self] in self?.openSettingsWindow(page: .history) }
         popoverViewModel.onStopReadAloud = { [weak self] in
             MainActor.assumeIsolated { self?.coordinator?.stopReadAloud() }
         }
@@ -438,26 +434,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    private func openHistoryWindow() {
-        logger?.log("Opening history window", level: .info)
-
-        if historyWindow == nil {
-            let hostingController = NSHostingController(rootView: HomeTabView())
-            historyWindow = NSWindow(contentViewController: hostingController)
-            historyWindow?.title = "History"
-            historyWindow?.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            historyWindow?.setContentSize(NSSize(width: 520, height: 500))
-            historyWindow?.center()
-            historyWindow?.delegate = self
-            historyWindowController = NSWindowController(window: historyWindow)
-        }
-
-        NSApp.setActivationPolicy(.regular)
-        historyWindowController?.showWindow(nil)
-        historyWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
     private func dismissIfNoWindows() {
         let hasVisibleTitledWindow = NSApp.windows.contains {
             $0.isVisible && $0.styleMask.contains(.titled)
@@ -469,18 +445,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
 
     // MARK: - Window Delegate
     func windowWillClose(_ notification: Notification) {
-        switch notification.object as? NSWindow {
-        case historyWindow:
-            historyWindow = nil
-            historyWindowController = nil
-        case settingsWindow:
-            settingsModel?.endShortcutCapture()
-            settingsModel = nil
-            settingsWindow = nil
-            settingsWindowController = nil
-        default:
-            break
-        }
+        guard notification.object as? NSWindow === settingsWindow else { return }
+        settingsModel?.endShortcutCapture()
+        settingsModel = nil
+        settingsWindow = nil
+        settingsWindowController = nil
     }
 
     // MARK: - Settings Handler
@@ -511,12 +480,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         if let readAloud { Task { @MainActor in await readAloud.teardown() } }
         if let textCleanup { Task { @MainActor in await textCleanup.shutDown() } }
         closePopover()
-        historyWindow?.close()
-        historyWindow = nil
-        historyWindowController = nil
         settingsWindow?.close()
-        settingsWindow = nil
-        settingsWindowController = nil
         NotificationCenter.default.removeObserver(self)
         logger?.log("App terminating")
     }

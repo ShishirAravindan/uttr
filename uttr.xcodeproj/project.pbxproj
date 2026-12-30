@@ -32,7 +32,6 @@
 		AC1800022E9B000000000001 /* ClipboardTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC1800012E9B000000000001 /* ClipboardTransaction.swift */; };
 		00EA51722E24D1F100BE5FC7 /* PasteManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00EA51712E24D1F100BE5FC7 /* PasteManager.swift */; };
 		6A8FDBE52E8E057900D3C68F /* MenuBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A8FDBE12E8E057900D3C68F /* MenuBarPopoverView.swift */; };
-		6A8FDBE72E8E057900D3C68F /* HomeTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A8FDBE02E8E057900D3C68F /* HomeTabView.swift */; };
 		BB2200012F00000000000001 /* AcknowledgementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB2200022F00000000000001 /* AcknowledgementsView.swift */; };
 		7AF1A0032E9B000000000001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 7AF1A0022E9B000000000001 /* Sparkle */; };
 		6AF1A0032E9B000000000001 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = 6AF1A0022E9B000000000001 /* FluidAudio */; };
@@ -100,7 +99,6 @@
 		00EA516F2E24D05200BE5FC7 /* Logger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Logger.swift; path = Swift/Logger.swift; sourceTree = "<group>"; };
 		AC1800012E9B000000000001 /* ClipboardTransaction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ClipboardTransaction.swift; path = Swift/ClipboardTransaction.swift; sourceTree = "<group>"; };
 		00EA51712E24D1F100BE5FC7 /* PasteManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PasteManager.swift; path = Swift/PasteManager.swift; sourceTree = "<group>"; };
-		6A8FDBE02E8E057900D3C68F /* HomeTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HomeTabView.swift; path = Swift/HomeTabView.swift; sourceTree = "<group>"; };
 		BB2200022F00000000000001 /* AcknowledgementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AcknowledgementsView.swift; path = Swift/AcknowledgementsView.swift; sourceTree = "<group>"; };
 		6A8FDBE12E8E057900D3C68F /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MenuBarPopoverView.swift; path = Swift/MenuBarPopoverView.swift; sourceTree = "<group>"; };
 		6AF2A0012E9B000000000001 /* TranscriptionProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptionProvider.swift; path = Swift/Transcription/TranscriptionProvider.swift; sourceTree = "<group>"; };
@@ -167,7 +165,6 @@
 				AF1701512E9B000000000001 /* VoiceModelFiles.swift */,
 				AF1701412E9B000000000001 /* ReadAloudVoices.swift */,
 				AF1701312E9B000000000001 /* ReadAloudVoice.swift */,
-				6A8FDBE02E8E057900D3C68F /* HomeTabView.swift */,
 				BB2200022F00000000000001 /* AcknowledgementsView.swift */,
 				F09F8EC4939BEC0B84B11691 /* SettingsWindowView.swift */,
 				0355BD833A79359D75CFD2BD /* SettingsModel.swift */,
@@ -337,7 +334,6 @@
 				00AE3B772E42D5EB00CD52A8 /* SettingsManager.swift in Sources */,
 				00AE3B792E42D5EB00CD52A8 /* HistoryManager.swift in Sources */,
 				6A8FDBE52E8E057900D3C68F /* MenuBarPopoverView.swift in Sources */,
-				6A8FDBE72E8E057900D3C68F /* HomeTabView.swift in Sources */,
 				BB2200012F00000000000001 /* AcknowledgementsView.swift in Sources */,
 				84B11691BE4613957BC1346A /* SettingsWindowView.swift in Sources */,
 				75CFD2BD65CB233B72E5E0C8 /* SettingsModel.swift in Sources */,
