@@ -17,11 +17,14 @@ struct CoordinationTests {
         await checkReadAloud()
         await checkWaitingForVoice()
         await checkReadAloudTransport()
+        await checkPressCues()
+        await checkBufferingCue()
         await checkInstruct()
         await checkCleanupSnapshots()
         await checkLocalCleanupFailure()
         await checkPriorityRejections()
         await checkBlockedRecording()
+        await checkFailedModelRetry()
         await checkQuit()
         print("Coordination tests passed")
     }
@@ -407,6 +410,61 @@ extension CoordinationTests {
         await settle()
     }
 
+    /// Both selection shortcuts answer the press, before the selection arrives.
+    @MainActor
+    static func checkPressCues() async {
+        let instruct = Harness()
+        instruct.coordinator.request(.instruct)
+        precondition(instruct.feedback.renders == [.transforming])
+        await settle()
+        instruct.selections[0].open(nil)
+        await settle()
+        precondition(instruct.feedback.renders == [.transforming])
+        precondition(instruct.feedback.reports == [.init(.failure("No text selected"), flash: true)])
+
+        let reader = Harness()
+        reader.coordinator.request(.readAloud)
+        precondition(reader.feedback.renders == [.loading])
+        await settle()
+        reader.coordinator.request(.readAloud)
+        precondition(reader.feedback.renders == [.loading, .ready], "cancelling the read returns to rest")
+        reader.selections[0].open(nil)
+        await settle()
+        precondition(reader.feedback.reports.isEmpty)
+    }
+
+    @MainActor
+    static func checkBufferingCue() async {
+        // Loading holds until the first sound, and a short gap keeps the speaking icon.
+        let steady = Harness(stallDelay: .seconds(60))
+        await steady.startReading()
+        precondition(steady.feedback.renders == [.loading])
+        steady.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        precondition(steady.feedback.renders == [.loading])
+        steady.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        steady.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        await settle()
+        steady.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        precondition(steady.feedback.renders == [.loading, .speaking])
+        steady.coordinator.stopReadAloud()
+
+        // A longer pause shows loading until the voice resumes.
+        let stalled = Harness(stallDelay: .milliseconds(10))
+        await stalled.startReading()
+        stalled.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        stalled.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        try? await Task.sleep(for: .milliseconds(200))
+        precondition(stalled.feedback.renders == [.loading, .speaking, .loading])
+        stalled.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        precondition(stalled.feedback.renders == [.loading, .speaking, .loading, .speaking])
+
+        // Stopping during a gap leaves nothing behind to change the icon.
+        stalled.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        stalled.coordinator.stopReadAloud()
+        try? await Task.sleep(for: .milliseconds(200))
+        precondition(stalled.feedback.renders.last == .ready && stalled.feedback.renders.count == 5)
+    }
+
     @MainActor
     static func checkInstruct() async {
         // Selection reads never overlap, even when one replaces another.
@@ -512,6 +570,26 @@ extension CoordinationTests {
         h.coordinator.request(.toggleRecord)
         precondition(h.feedback.modelLoadingCount == 1 && h.stops == 0 && h.captures == 0)
         precondition(h.coordinator.state.phase == .speaking)
+    }
+
+    /// After a failed load the shortcut loads the model again instead of recording.
+    @MainActor
+    static func checkFailedModelRetry() async {
+        let h = Harness()
+        await h.startReading()
+        h.speechModel = .failed
+        h.coordinator.request(.toggleRecord)
+        precondition(h.modelRetries == 1 && h.captures == 0 && h.feedback.modelLoadingCount == 0)
+        precondition(h.stops == 0 && h.coordinator.state.phase == .speaking, "retrying leaves speech alone")
+        h.coordinator.request(.toggleRecord)
+        precondition(h.modelRetries == 1 && h.feedback.modelLoadingCount == 1, "one retry at a time")
+        h.speechModel = .ready
+        h.coordinator.request(.toggleRecord)
+        precondition(h.captures == 1 && h.coordinator.state == .capturing)
+        h.speechModel = .failed
+        h.coordinator.request(.toggleRecord)
+        precondition(h.modelRetries == 1, "stopping a recording never retries")
+        guard case .transcribing = h.coordinator.state else { preconditionFailure("expected transcribing") }
     }
 
     @MainActor
@@ -627,7 +705,7 @@ final class Harness {
     let feedback = FakeFeedback()
     private(set) var coordinator: ActionCoordinator!
 
-    init() {
+    init(stallDelay: Duration = .milliseconds(300)) {
         let logger = Logger(writer: LogWriter(fileURL: FileManager.default.temporaryDirectory
             .appendingPathComponent("uttr-coordination-tests-\(UUID().uuidString).log")))
         let services = ActionServices(
@@ -712,7 +790,14 @@ final class Harness {
                 }
             }
         )
-        coordinator = ActionCoordinator(services: services, feedback: feedback, logger: logger)
+        coordinator = ActionCoordinator(services: services, feedback: feedback, stallDelay: stallDelay, logger: logger)
+    }
+
+    func startReading() async {
+        coordinator.request(.readAloud)
+        await CoordinationTests.settle()
+        selections[0].open("some text")
+        await CoordinationTests.settle()
     }
 
     func releasePaste() { heldPaste?(true); heldPaste = nil }
