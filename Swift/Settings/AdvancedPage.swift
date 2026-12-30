@@ -38,6 +38,8 @@ private struct VoiceStorageSection: View {
     var body: some View {
         SectionBlock(label: "Model storage") {
             SettingsCard(scheme: scheme) {
+                SpeechModelStorageRow(settings: settings)
+                RowDivider(scheme: scheme)
                 if voices.storedVoices.isEmpty {
                     SettingRow(label: "Downloaded voices", scheme: scheme) {
                         Text("None").foregroundStyle(.secondary)
@@ -102,6 +104,80 @@ private struct VoiceStorageSection: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 16)
+    }
+}
+
+private struct SpeechModelStorageRow: View {
+    @ObservedObject var settings: SettingsManager
+    @State private var stored: Stored?
+    @Environment(\.colorScheme) private var scheme
+
+    private struct Stored {
+        let name: String
+        let directory: URL
+        /// `nil` when the model isn't downloaded.
+        let bytes: Int64?
+    }
+
+    /// Changes whenever the files on disk may have.
+    private struct Measurement: Equatable {
+        let provider: String
+        let stage: Int
+    }
+
+    /// Ignores the percentage, so a download isn't measured at every step.
+    private var stage: Int {
+        switch settings.speechModelStatus {
+        case .loading: return 0
+        case .downloading: return 1
+        case .ready: return 2
+        case .failed: return 3
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            StatusDot(state: dot.0, description: dot.1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(stored?.name ?? "Speech model")
+                    .font(.system(size: 13))
+                    .foregroundColor(.textPrimary(for: scheme))
+                if let stored {
+                    Text(stored.bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) + " on disk" }
+                         ?? "Not downloaded")
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundColor(.textTertiary(for: scheme))
+                }
+            }
+            Spacer()
+            if let stored, stored.bytes != nil {
+                SettingsActionButton(icon: "folder", label: "Reveal \(stored.name) in Finder", scheme: scheme) {
+                    NSWorkspace.shared.activateFileViewerSelecting([stored.directory])
+                }
+            }
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .task(id: Measurement(provider: settings.transcriptionProviderID, stage: stage)) {
+            let id = settings.transcriptionProviderID
+            let measured = await Task.detached { Self.measure(id) }.value
+            if !Task.isCancelled { stored = measured }
+        }
+    }
+
+    private var dot: (StatusDot.State, String) {
+        if settings.speechModelStatus == .ready { return (.ok, "Loaded") }
+        return (.idle, "Not loaded")
+    }
+
+    private nonisolated static func measure(_ providerID: String) -> Stored {
+        let provider = TranscriptionProviderFactory.make(id: providerID)
+        return Stored(
+            name: provider.shortName,
+            directory: provider.modelDirectory,
+            bytes: provider.isDownloaded ? DirectorySize.allocatedBytes(at: provider.modelDirectory) : nil
+        )
     }
 }
 

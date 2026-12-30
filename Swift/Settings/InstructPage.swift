@@ -6,6 +6,7 @@ struct InstructPage: View {
     @State private var cleanupModels: [String] = []
     @State private var cleanupDiscoveryMessage: String?
     @State private var cleanupLoading = false
+    @State private var cleanupDiscoveryFailed = false
     @State private var cleanupRefreshID = 0
     @State private var cleanupDiscoveryTask: Task<Void, Never>?
     @Environment(\.colorScheme) private var scheme
@@ -28,6 +29,11 @@ struct InstructPage: View {
             cleanupRefreshID += 1
             cleanupDiscoveryTask?.cancel()
             cleanupDiscoveryTask = nil
+        }
+        // The address is committed as the Advanced page goes away, which can be after this one appears.
+        .onChange(of: settings.cleanupBaseURL) {
+            cleanupModels = []
+            refreshCleanupModels()
         }
         .onChange(of: settings.resetCount) { refreshCleanupModels() }
     }
@@ -82,7 +88,7 @@ struct InstructPage: View {
         }
         if cleanupLoading { return (.busy, "Loading models") }
         guard cleanupModels.contains(selected) else {
-            return (.bad, cleanupModels.isEmpty ? "Server unreachable" : "Model unavailable")
+            return (.bad, cleanupDiscoveryFailed ? "Server unreachable" : "Model unavailable")
         }
         let server = settings.cleanupBaseURL.flatMap { URLComponents(string: $0) }
         let address = [server?.host, server?.port.map(String.init)].compactMap { $0 }.joined(separator: ":")
@@ -141,6 +147,7 @@ struct InstructPage: View {
             return
         }
         let requestID = cleanupRefreshID
+        cleanupDiscoveryFailed = false
         cleanupLoading = true
         cleanupDiscoveryMessage = nil
         cleanupDiscoveryTask = Task {
@@ -152,6 +159,7 @@ struct InstructPage: View {
             } catch {
                 guard requestID == cleanupRefreshID else { return }
                 cleanupModels = []
+                cleanupDiscoveryFailed = true
                 cleanupDiscoveryMessage = (error as? LocalCleanupError)?.message ?? "Could not load models from the server."
             }
             cleanupLoading = false

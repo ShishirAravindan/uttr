@@ -31,7 +31,7 @@ test_sources() {
                 Tests/SpeechPipelineTests.swift ;;
         expressive-speech)
             echo -parse-as-library Swift/Speech/SpeechCompletion.swift Swift/Speech/SpeechPipeline.swift \
-                Swift/Speech/SpeechModels.swift Swift/Speech/TTSModelHost.swift Swift/Speech/VoiceModelFiles.swift Swift/Speech/SharedVoicePreparation.swift \
+                Swift/Speech/SpeechModels.swift Swift/Speech/TTSModelHost.swift Swift/DirectorySize.swift Swift/Speech/VoiceModelFiles.swift Swift/Speech/SharedVoicePreparation.swift \
                 Tests/ExpressiveSpeechTests.swift ;;
         coordination)
             echo -parse-as-library Swift/Logger.swift Swift/Cleanup/TextCleanup.swift \

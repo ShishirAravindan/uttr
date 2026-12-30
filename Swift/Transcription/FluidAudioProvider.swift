@@ -33,9 +33,19 @@ class FluidAudioProvider: TranscriptionProvider {
 
     var displayName: String { version.displayName }
 
+    var shortName: String {
+        switch version {
+        case .v2: return "Parakeet v2"
+        case .v3: return "Parakeet v3"
+        }
+    }
+
+    var modelDirectory: URL {
+        AsrModels.defaultCacheDirectory(for: version.asrVersion)
+    }
+
     var isDownloaded: Bool {
-        let version = version.asrVersion
-        return AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: version), version: version)
+        AsrModels.modelsExist(at: modelDirectory, version: version.asrVersion)
     }
 
     init(version: ParakeetVersion) {
