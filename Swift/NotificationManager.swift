@@ -55,6 +55,13 @@ class NotificationManager: ObservableObject {
         }
     }
     
+    func showLeftOnClipboard() {
+        DispatchQueue.main.async {
+            self.logger.log("Text left on the clipboard", level: .debug)
+            self.playClipboardSound()
+        }
+    }
+
     // MARK: - Private Methods
     private func playAppStartSound() {
         if let sound = NSSound(named: "Ping") {
@@ -87,6 +94,16 @@ class NotificationManager: ObservableObject {
         }
     }
     
+    private func playClipboardSound() {
+        if let sound = NSSound(named: "Tink") {
+            sound.play()
+            logger.log("Played 'Tink' clipboard sound", level: .debug)
+        } else {
+            NSSound.beep()
+            logger.log("'Tink' sound not found, using beep fallback", level: .debug)
+        }
+    }
+
     private func playErrorSound() {
         // Use system sound for error (for the transcription error)
         if let sound = NSSound(named: "Sosumi") {

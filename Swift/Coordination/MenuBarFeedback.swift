@@ -53,7 +53,7 @@ final class MenuBarFeedback: ActionFeedback {
             notifications.showTranscriptionSuccess()
             if flash { icon.showSuccessState(then: restore) }
         case .leftOnClipboard:
-            notifications.showTranscriptionSuccess()
+            notifications.showLeftOnClipboard()
             if flash { icon.showClipboardState(then: restore) }
         case .failure(let message):
             notifications.showTranscriptionError(message)
