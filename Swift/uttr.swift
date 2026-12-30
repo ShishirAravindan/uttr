@@ -315,6 +315,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         quickControlsPopover?.performClose(nil)
     }
 
+    private static let keyboardHandoff = Duration.milliseconds(50)
+
+    /// A shown panel has the keyboard, so a simulated ⌘C or ⌘V would land in it.
+    private func closeQuickControlsForKeystroke() -> Bool {
+        guard let popover = quickControlsPopover, popover.isShown else { return false }
+        popover.animates = false
+        popover.close()
+        return true
+    }
+
     /// Also covers the closes AppKit does itself, such as Esc.
     func popoverWillClose(_ notification: Notification) {
         removeOutsideClickMonitor()
@@ -354,13 +364,23 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                 dictationCleanupEnabled: { settings.cleanDictation },
                 accessibilityGranted: { AXIsProcessTrusted() },
                 instructAvailable: { settings.cleanupModel != nil || cleanup.isAvailable },
-                readSelection: { await reader.readSelection()?.text },
+                readSelection: { [weak self] in
+                    if self?.closeQuickControlsForKeystroke() == true { try? await Task.sleep(for: Self.keyboardHandoff) }
+                    return await reader.readSelection()?.text
+                },
                 speak: { speech.speak($0, completion: $1) },
                 stopSpeech: { speech.stop() },
                 frontmostPID: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
-                paste: { text, done in
-                    pasteManager.pasteText(text) { success in
-                        DispatchQueue.main.async { MainActor.assumeIsolated { done(success) } }
+                paste: { [weak self] text, done in
+                    let paste = {
+                        pasteManager.pasteText(text) { success in
+                            DispatchQueue.main.async { MainActor.assumeIsolated { done(success) } }
+                        }
+                    }
+                    guard self?.closeQuickControlsForKeystroke() == true else { return paste() }
+                    Task { @MainActor in
+                        try? await Task.sleep(for: Self.keyboardHandoff)
+                        paste()
                     }
                 },
                 copyToClipboard: { text in
