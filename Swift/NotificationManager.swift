@@ -23,7 +23,7 @@ class NotificationManager: ObservableObject {
     func showAppInitializationError(_ message: String) {
         DispatchQueue.main.async {
             self.logger.log("App initialization error: \(message)", level: .debug)
-            self.playAppErrorSound()
+            self.playErrorSound()
         }
     }
     
@@ -73,16 +73,6 @@ class NotificationManager: ObservableObject {
         }
     }
     
-    private func playAppErrorSound() {
-        if let sound = NSSound(named: "Frog") {
-            sound.play()
-            logger.log("Played 'Frog' error sound", level: .debug)
-        } else {
-            NSSound.beep()
-            logger.log("'Frog' sound not found, using beep fallback", level: .debug)
-        }
-    }
-    
     private func playSuccessSound() {
         // Use system sound for success (for the transcribed text)
         if let sound = NSSound(named: "Submarine") {
@@ -105,7 +95,7 @@ class NotificationManager: ObservableObject {
     }
 
     private func playErrorSound() {
-        // Use system sound for error (for the transcription error)
+        // Use system sound for every failure
         if let sound = NSSound(named: "Sosumi") {
             sound.play()
             logger.log("Played 'Sosumi' error sound", level: .debug)

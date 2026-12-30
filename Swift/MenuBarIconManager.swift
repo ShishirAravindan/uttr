@@ -144,7 +144,7 @@ class MenuBarIconManager: ObservableObject {
         transitionToIcon("exclamationmark.triangle.fill", withAnimation: true)
         currentState = .error
         
-        scheduleRestore(after: 0.6, restore)
+        scheduleRestore(after: 0.8, restore)
     }
     
     /// Hide the icon completely
