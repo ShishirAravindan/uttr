@@ -40,8 +40,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
     let settingsManager = SettingsManager()
     let permissionManager = PermissionManager()
     private var notificationManager: NotificationManager?
-    private var popoverViewModel = PopoverViewModel()
-    private var popover: NSPopover?
+    private let quickControls = QuickControlsModel()
+    private var quickControlsPopover: NSPopover?
     private var menuBarIconManager: MenuBarIconManager?
     private var eventMonitor: Any?
 
@@ -133,13 +133,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
             MainActor.assumeIsolated { self?.coordinator?.request(request) }
         }
 
-        // Wire popover callbacks
-        popoverViewModel.onOpenSettings   = { [weak self] in self?.openSettingsWindow() }
-        popoverViewModel.onOpenHistory    = { [weak self] in self?.openSettingsWindow(page: .history) }
-        popoverViewModel.onStopReadAloud = { [weak self] in
+        quickControls.onOpenSettings = { [weak self] in self?.openSettingsWindow() }
+        quickControls.onCopy = { [weak self] text in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            self?.logger?.log("Copied from Quick Controls (\(text.count) characters)", level: .info)
+        }
+        quickControls.onStopReadAloud = { [weak self] in
             MainActor.assumeIsolated { self?.coordinator?.stopReadAloud() }
         }
-        popoverViewModel.onSkipReadAloud = { [weak self] in
+        quickControls.onSkipReadAloud = { [weak self] in
             MainActor.assumeIsolated { self?.coordinator?.skipReadAloud() }
         }
 
@@ -270,39 +273,54 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         }
 
         menuBarIconManager = MainActor.assumeIsolated { MenuBarIconManager(statusItem: statusItem!) }
-        setupPopover()
+        setupQuickControls()
     }
 
-    private func setupPopover() {
-        let popoverView = MenuBarPopoverView(viewModel: popoverViewModel)
+    private func setupQuickControls() {
+        let view = QuickControlsView(model: quickControls, settings: settingsManager, history: .shared)
 
-        popover = NSPopover()
-        popover?.behavior = .transient
-        popover?.animates = true
-        let controller = NSHostingController(rootView: popoverView)
+        let popover = NSPopover()
+        popover.behavior = .transient
+        let controller = NSHostingController(rootView: view)
         controller.sizingOptions = [.preferredContentSize]
-        popover?.contentViewController = controller
-        popover?.delegate = self
-
-        logger?.log("MenuBarPopoverView setup complete", level: .debug)
+        popover.contentViewController = controller
+        popover.delegate = self
+        quickControlsPopover = popover
     }
 
     // MARK: - Event Handlers
     @objc private func menuBarClicked() {
-        guard let button = statusItem?.button else { return }
-        if popover?.isShown == true { closePopover() } else { showPopover() }
+        if quickControlsPopover?.isShown == true { closeQuickControls() } else { showQuickControls() }
     }
 
-    private func showPopover() {
-        guard let button = statusItem?.button else { return }
-        popover?.show(relativeTo: button.bounds, of: button, preferredEdge: NSRectEdge.minY)
+    private func showQuickControls() {
+        guard let button = statusItem?.button, let popover = quickControlsPopover else { return }
+        quickControls.openedAt = Date()
+        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: NSRectEdge.minY)
+
+        // Key, so ⌘Q, ⌘, and Tab work. Not activated: a pending paste goes to the frontmost app.
+        let window = popover.contentViewController?.view.window
+        window?.makeKey()
+        // Otherwise Quit is focused first and Space would press it.
+        DispatchQueue.main.async { window?.makeFirstResponder(nil) }
+
+        removeOutsideClickMonitor()
         eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            if self?.popover?.isShown == true { self?.closePopover() }
+            if self?.quickControlsPopover?.isShown == true { self?.closeQuickControls() }
         }
     }
 
-    private func closePopover() {
-        popover?.performClose(nil)
+    private func closeQuickControls() {
+        quickControlsPopover?.performClose(nil)
+    }
+
+    /// Also covers the closes AppKit does itself, such as Esc.
+    func popoverWillClose(_ notification: Notification) {
+        removeOutsideClickMonitor()
+    }
+
+    private func removeOutsideClickMonitor() {
         if let monitor = eventMonitor {
             NSEvent.removeMonitor(monitor)
             eventMonitor = nil
@@ -395,7 +413,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                 coordinator?.updateReadAloudPlayback(status)
             }
             coordinator.onReadAloudPlaybackChanged = { [weak self] in
-                self?.popoverViewModel.readAloudPlayback = $0
+                self?.quickControls.readAloudPlayback = $0
             }
             #if !DEBUG
             coordinator.onIdleChanged = { AppUpdates.shared.setIdle($0) }
@@ -411,10 +429,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         openSettingsWindow()
     }
 
-    /// Brings the one Settings window forward, on `page` if given.
-    private func openSettingsWindow(page: SettingsPage? = nil) {
+    /// Brings the one Settings window forward.
+    private func openSettingsWindow() {
         logger?.log("Opening settings window", level: .info)
-        closePopover()
+        closeQuickControls()
 
         let isNew = settingsWindow == nil
         if isNew {
@@ -442,7 +460,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
             settingsWindow = window
             settingsWindowController = NSWindowController(window: window)
         }
-        if let page { settingsModel?.page = page }
 
         NSApp.setActivationPolicy(.regular)
         settingsWindowController?.showWindow(nil)
@@ -500,7 +517,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         Task { await transcriptionProvider?.teardown() }
         if let readAloud { Task { @MainActor in await readAloud.teardown() } }
         if let textCleanup { Task { @MainActor in await textCleanup.shutDown() } }
-        closePopover()
+        closeQuickControls()
         settingsWindow?.close()
         NotificationCenter.default.removeObserver(self)
         logger?.log("App terminating")
