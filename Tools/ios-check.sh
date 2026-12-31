@@ -37,6 +37,12 @@ shot setup-dark
 shot keyboards-dark -keyboards 1
 xcrun simctl ui "$DEVICE" appearance light
 
+# The Back Tap action, pressed twice. The Simulator doesn't enforce iOS's background rules.
+xcrun simctl launch --terminate-running-process --console-pty "$DEVICE" "$ID" -dictate > "$OUT/dictate.log" 2>&1 &
+sleep 20
+xcrun simctl io "$DEVICE" screenshot "$OUT/back-tap.png" >/dev/null 2>&1
+grep -A9 UTTR-CHECK "$OUT/dictate.log"
+
 # The real keyboard in the real app. Without Full Access, which only a person can grant.
 xcrun simctl spawn "$DEVICE" defaults write -g AppleKeyboards -array "$ID.keyboard" "en_US@sw=QWERTY;hw=Automatic"
 xcrun simctl shutdown "$DEVICE"
