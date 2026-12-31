@@ -75,7 +75,48 @@
 		6AF1A0332E9B000000000001 /* MLXAudioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6AF1A0322E9B000000000001 /* MLXAudioCore */; };
 		6AF1A0232E9B000000000001 /* MLX in Frameworks */ = {isa = PBXBuildFile; productRef = 6AF1A0222E9B000000000001 /* MLX */; };
 		105A00000000000000000002 /* MarkLayers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 105A00000000000000000001 /* MarkLayers.swift */; };
+		105A0000000000000000000D /* uttr Keyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 105A0000000000000000000A /* uttr Keyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		105A00000000000000000019 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100012E9B000000000001 /* DesignTokens.swift */; };
+		105A0000000000000000001A /* MarkGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB5100112E9B000000000001 /* MarkGeometry.swift */; };
+		105A0000000000000000001B /* MarkLayers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 105A00000000000000000001 /* MarkLayers.swift */; };
+		105A0000000000000000001C /* HistoryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AE3B6F2E42D5EB00CD52A8 /* HistoryManager.swift */; };
+		105A0000000000000000001D /* Logger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00EA516F2E24D05200BE5FC7 /* Logger.swift */; };
+		105A0000000000000000001E /* QuickControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC7100012E9C000000000001 /* QuickControls.swift */; };
+		105A0000000000000000001F /* SpeechModelStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81997FF19402310263A11B7 /* SpeechModelStatus.swift */; };
+		105A00000000000000000018 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = 105A00000000000000000017 /* FluidAudio */; };
+		105A00000000000000000028 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100012E9B000000000001 /* DesignTokens.swift */; };
+		105A00000000000000000029 /* MarkGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB5100112E9B000000000001 /* MarkGeometry.swift */; };
+		105A0000000000000000002A /* MarkLayers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 105A00000000000000000001 /* MarkLayers.swift */; };
+		105A0000000000000000002B /* HistoryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AE3B6F2E42D5EB00CD52A8 /* HistoryManager.swift */; };
+		105A0000000000000000002C /* Logger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00EA516F2E24D05200BE5FC7 /* Logger.swift */; };
+		105A0000000000000000002D /* QuickControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC7100012E9C000000000001 /* QuickControls.swift */; };
+		105A0000000000000000002E /* SpeechModelStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81997FF19402310263A11B7 /* SpeechModelStatus.swift */; };
+		105A00000000000000000027 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = 105A00000000000000000026 /* FluidAudio */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		105A0000000000000000000F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 00EA51532E24C05900BE5FC7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 105A0000000000000000000C;
+			remoteInfo = "uttr Keyboard";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		105A0000000000000000000E /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				105A0000000000000000000D /* uttr Keyboard.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		1DF2F2783E38243E5B4189C2 /* DirectorySize.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DirectorySize.swift; path = Swift/DirectorySize.swift; sourceTree = "<group>"; };
@@ -142,7 +183,29 @@
 		AF1701412E9B000000000001 /* ReadAloudVoices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReadAloudVoices.swift; path = Swift/Speech/ReadAloudVoices.swift; sourceTree = "<group>"; };
 		AF1701312E9B000000000001 /* ReadAloudVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReadAloudVoice.swift; path = Swift/Speech/ReadAloudVoice.swift; sourceTree = "<group>"; };
 		105A00000000000000000001 /* MarkLayers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkLayers.swift; path = Swift/Design/MarkLayers.swift; sourceTree = "<group>"; };
+		105A00000000000000000007 /* Keyboard-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Keyboard-Info.plist"; sourceTree = "<group>"; };
+		105A00000000000000000008 /* uttr-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "uttr-iOS.entitlements"; sourceTree = "<group>"; };
+		105A00000000000000000009 /* uttr iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "uttr iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		105A0000000000000000000A /* uttr Keyboard.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "uttr Keyboard.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		105A00000000000000000003 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		105A00000000000000000004 /* Keyboard */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Keyboard;
+			sourceTree = "<group>";
+		};
+		105A00000000000000000005 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		00EA51582E24C05900BE5FC7 /* Frameworks */ = {
@@ -156,6 +219,22 @@
 				00E612A82E593BC4002E23F2 /* Yams in Frameworks */,
 				7AF1A0032E9B000000000001 /* Sparkle in Frameworks */,
 				6AF1A0032E9B000000000001 /* FluidAudio in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		105A00000000000000000012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				105A00000000000000000018 /* FluidAudio in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		105A00000000000000000021 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				105A00000000000000000027 /* FluidAudio in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -229,6 +308,7 @@
 				105A00000000000000000001 /* MarkLayers.swift */,
 				BB5100012E9B000000000001 /* MarkView.swift */,
 				AA1100032E9B000000000001 /* Assets.xcassets */,
+				105A00000000000000000006 /* iOS */,
 			);
 			sourceTree = "<group>";
 		};
@@ -236,8 +316,22 @@
 			isa = PBXGroup;
 			children = (
 				00EA515B2E24C05900BE5FC7 /* uttr Debug.app */,
+				105A00000000000000000009 /* uttr iOS.app */,
+				105A0000000000000000000A /* uttr Keyboard.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		105A00000000000000000006 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				105A00000000000000000003 /* App */,
+				105A00000000000000000004 /* Keyboard */,
+				105A00000000000000000005 /* Shared */,
+				105A00000000000000000007 /* Keyboard-Info.plist */,
+				105A00000000000000000008 /* uttr-iOS.entitlements */,
+			);
+			path = iOS;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -268,6 +362,56 @@
 			productName = uttr;
 			productReference = 00EA515B2E24C05900BE5FC7 /* uttr Debug.app */;
 			productType = "com.apple.product-type.application";
+		};
+		105A0000000000000000000B /* uttr iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 105A00000000000000000014 /* Build configuration list for PBXNativeTarget "uttr iOS" */;
+			buildPhases = (
+				105A00000000000000000011 /* Sources */,
+				105A00000000000000000012 /* Frameworks */,
+				105A00000000000000000013 /* Resources */,
+				105A0000000000000000000E /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				105A00000000000000000010 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				105A00000000000000000003 /* App */,
+				105A00000000000000000005 /* Shared */,
+			);
+			name = "uttr iOS";
+			packageProductDependencies = (
+				105A00000000000000000017 /* FluidAudio */,
+			);
+			productName = "uttr iOS";
+			productReference = 105A00000000000000000009 /* uttr iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		105A0000000000000000000C /* uttr Keyboard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 105A00000000000000000023 /* Build configuration list for PBXNativeTarget "uttr Keyboard" */;
+			buildPhases = (
+				105A00000000000000000020 /* Sources */,
+				105A00000000000000000021 /* Frameworks */,
+				105A00000000000000000022 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				105A00000000000000000004 /* Keyboard */,
+				105A00000000000000000005 /* Shared */,
+			);
+			name = "uttr Keyboard";
+			packageProductDependencies = (
+				105A00000000000000000026 /* FluidAudio */,
+			);
+			productName = "uttr Keyboard";
+			productReference = 105A0000000000000000000A /* uttr Keyboard.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -308,6 +452,8 @@
 			projectRoot = "";
 			targets = (
 				00EA515A2E24C05900BE5FC7 /* uttr */,
+				105A0000000000000000000B /* uttr iOS */,
+				105A0000000000000000000C /* uttr Keyboard */,
 			);
 		};
 /* End PBXProject section */
@@ -318,6 +464,20 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA1100042E9B000000000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		105A00000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		105A00000000000000000022 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -391,7 +551,43 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		105A00000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				105A00000000000000000019 /* DesignTokens.swift in Sources */,
+				105A0000000000000000001A /* MarkGeometry.swift in Sources */,
+				105A0000000000000000001B /* MarkLayers.swift in Sources */,
+				105A0000000000000000001C /* HistoryManager.swift in Sources */,
+				105A0000000000000000001D /* Logger.swift in Sources */,
+				105A0000000000000000001E /* QuickControls.swift in Sources */,
+				105A0000000000000000001F /* SpeechModelStatus.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		105A00000000000000000020 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				105A00000000000000000028 /* DesignTokens.swift in Sources */,
+				105A00000000000000000029 /* MarkGeometry.swift in Sources */,
+				105A0000000000000000002A /* MarkLayers.swift in Sources */,
+				105A0000000000000000002B /* HistoryManager.swift in Sources */,
+				105A0000000000000000002C /* Logger.swift in Sources */,
+				105A0000000000000000002D /* QuickControls.swift in Sources */,
+				105A0000000000000000002E /* SpeechModelStatus.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		105A00000000000000000010 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 105A0000000000000000000C /* uttr Keyboard */;
+			targetProxy = 105A0000000000000000000F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		00EA51652E24C05A00BE5FC7 /* Debug */ = {
@@ -589,6 +785,134 @@
 			};
 			name = Release;
 		};
+		105A00000000000000000015 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "iOS/uttr-iOS.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2JA378N26R;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = uttr;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "uttr turns your speech into text on this iPhone. Audio never leaves it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.Rakk301.uttr.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Debug;
+		};
+		105A00000000000000000016 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "iOS/uttr-iOS.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2JA378N26R;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = uttr;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "uttr turns your speech into text on this iPhone. Audio never leaves it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.Rakk301.uttr.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		105A00000000000000000024 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "iOS/uttr-iOS.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2JA378N26R;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "iOS/Keyboard-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = uttr;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "uttr turns your speech into text on this iPhone. Audio never leaves it.";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.Rakk301.uttr.ios.keyboard;
+				PRODUCT_MODULE_NAME = UttrKeyboard;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Debug;
+		};
+		105A00000000000000000025 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "iOS/uttr-iOS.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2JA378N26R;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "iOS/Keyboard-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = uttr;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "uttr turns your speech into text on this iPhone. Audio never leaves it.";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.Rakk301.uttr.ios.keyboard;
+				PRODUCT_MODULE_NAME = UttrKeyboard;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -606,6 +930,24 @@
 			buildConfigurations = (
 				00EA51682E24C05A00BE5FC7 /* Debug */,
 				00EA51692E24C05A00BE5FC7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		105A00000000000000000014 /* Build configuration list for PBXNativeTarget "uttr iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				105A00000000000000000015 /* Debug */,
+				105A00000000000000000016 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		105A00000000000000000023 /* Build configuration list for PBXNativeTarget "uttr Keyboard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				105A00000000000000000024 /* Debug */,
+				105A00000000000000000025 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -695,6 +1037,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 6AF1A0412E9B000000000001;
 			productName = HuggingFace;
+		};
+		105A00000000000000000017 /* FluidAudio */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6AF1A0012E9B000000000001 /* XCRemoteSwiftPackageReference "FluidAudio" */;
+			productName = FluidAudio;
+		};
+		105A00000000000000000026 /* FluidAudio */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6AF1A0012E9B000000000001 /* XCRemoteSwiftPackageReference "FluidAudio" */;
+			productName = FluidAudio;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
