@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-TESTS=(logger history cleanup local-cleanup clipboard selection speech speech-pipeline expressive-speech coordination update-feed release mark speech-model quick-controls)
+TESTS=(logger history cleanup local-cleanup clipboard selection speech speech-pipeline expressive-speech coordination update-feed release mark speech-model quick-controls keyboard)
 
 # Prints the source or swiftc arguments for one test.
 test_sources() {
@@ -43,6 +43,8 @@ test_sources() {
         quick-controls)
             echo -parse-as-library Swift/Logger.swift Swift/HistoryManager.swift Swift/QuickControls.swift \
                 Tests/QuickControlsTests.swift ;;
+        keyboard)
+            echo -parse-as-library iOS/Shared/DictationSession.swift Tests/KeyboardTests.swift ;;
         mark)
             echo -parse-as-library Swift/Design/MarkGeometry.swift Swift/Design/MarkLayers.swift Swift/Design/MarkView.swift Tests/MarkTests.swift ;;
         *)
