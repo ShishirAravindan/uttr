@@ -10,6 +10,7 @@ APP=${1:?app}
 OUT=${2:?output directory}
 ID=io.github.Rakk301.uttr.ios
 mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd) # The app opens files here from its own working directory.
 
 RUNTIME=$(xcrun simctl list runtimes -j | /usr/bin/python3 -c '
 import json, sys
@@ -36,11 +37,6 @@ shot setup-dark
 shot keyboards-dark -keyboards 1
 xcrun simctl ui "$DEVICE" appearance light
 
-say -o "$OUT/spoken.wav" --data-format=LEI16@16000 "Let's move the review to Thursday, and I'll bring the numbers."
-xcrun simctl launch --terminate-running-process --console-pty "$DEVICE" "$ID" -transcribe "$OUT/spoken.wav" \
-    | tee "$OUT/transcription.log" | grep UTTR-CHECK
-grep -qi "review to thursday" "$OUT/transcription.log"
-
 # The real keyboard in the real app. Without Full Access, which only a person can grant.
 xcrun simctl spawn "$DEVICE" defaults write -g AppleKeyboards -array "$ID.keyboard" "en_US@sw=QWERTY;hw=Automatic"
 xcrun simctl shutdown "$DEVICE"
@@ -49,3 +45,8 @@ xcrun simctl bootstatus "$DEVICE" >/dev/null
 shot keyboard-live -try
 sleep 5
 xcrun simctl io "$DEVICE" screenshot "$OUT/keyboard-live.png" >/dev/null 2>&1
+
+say -o "$OUT/spoken.wav" --data-format=LEI16@16000 "Let's move the review to Thursday, and I'll bring the numbers."
+xcrun simctl launch --terminate-running-process --console-pty "$DEVICE" "$ID" -transcribe "$OUT/spoken.wav" \
+    | tee "$OUT/transcription.log" | grep UTTR-CHECK
+grep -qi "review to thursday" "$OUT/transcription.log"
