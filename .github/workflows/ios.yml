@@ -1,0 +1,65 @@
+name: iPhone
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [vibed/sleepy-fermat-2j1ov7]
+    paths: ['iOS/**', 'Swift/**', 'Tests/**', 'Tools/**', 'uttr.xcodeproj/**', '.github/workflows/ios.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  XCODE_VERSION: '26.4.1'
+
+jobs:
+  # The mark's drawing is shared, so the Mac app is built and tested here too.
+  mac:
+    name: Mac tests and build
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ env.XCODE_VERSION }}
+      - run: Tools/test.sh
+      - run: Tools/build.sh -c Release
+
+  device:
+    name: Build for iPhone
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ env.XCODE_VERSION }}
+      - name: Build
+        run: >
+          xcodebuild -quiet -project uttr.xcodeproj -scheme "uttr iOS" -configuration Release
+          -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+
+  simulator:
+    name: Run on a simulated iPhone SE
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ env.XCODE_VERSION }}
+      - name: Build
+        run: >
+          xcodebuild -quiet -project uttr.xcodeproj -scheme "uttr iOS" -configuration Debug
+          -destination "generic/platform=iOS Simulator" -derivedDataPath build
+          ARCHS=arm64 CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
+      - name: Check
+        timeout-minutes: 20
+        run: Tools/ios-check.sh "build/Build/Products/Debug-iphonesimulator/uttr iOS.app" check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-se
+          path: check
