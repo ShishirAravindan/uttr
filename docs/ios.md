@@ -42,13 +42,34 @@ which measured it on an iPhone 16 Pro with iOS 27.2.
 and App Review's position is unknown. That is fine for your own phone. It needs an answer
 before an App Store release.
 
+## Back Tap test
+
+The web view works around iOS instead of using it, so the next candidate has no keyboard at
+all: double-tap the back of the phone, speak, double-tap again, paste. `DictateIntent` is an
+`AudioRecordingIntent`, Apple's way to record without opening the app, and AVAudioEngine
+records in the app's own process with the iPhone's microphone, even with AirPods in.
+
+Whether iOS lets an app that isn't on screen open the microphone this way is the open
+question. Apple doesn't document it, and the projects that tried it report refusals or
+haven't confirmed it on a phone. A press therefore tries three recipes and logs what iOS
+answered to each. To run it:
+
+1. Install with `Tools/ios-install.sh`, open uttr, allow the microphone and download the model.
+2. In Shortcuts, make a shortcut with uttr's Dictate action.
+3. Choose it in Settings → Accessibility → Touch → Back Tap → Double Tap.
+4. Try it twice in another app: once just after using uttr, once after swiping uttr away.
+5. Copy the results from the Back Tap test section in uttr.
+
+The Dictate control in Control Center runs the same action. The keyboard stays until this
+test has an answer.
+
 ## What the iPhone SE decides
 
 | The phone | What follows |
 |---|---|
 | 4 GB of memory, and a small unpublished share of it for keyboards | Parakeet 110M by default. It uses about 25 MB inside a keyboard, [reported by a FluidAudio user](https://github.com/FluidInference/FluidAudio/issues/1179). Parakeet v3, the Mac's default, is there to try |
 | A15 Neural Engine | Fast enough for v3: FluidAudio measured a first load of about 5 s on the iPhone 13, which has the same chip and memory |
-| No Apple Intelligence | No Tidy dictation or Instruct. Both use Apple's model, which this phone can't run |
+| No Apple Intelligence | No Tidy dictation or Instruct with Apple's model. The Mac's other choice, a local server, is only reachable on that Mac |
 | 4.7-inch screen | 260 pt high, the same as Apple's keyboard with its suggestion bar, so the page behind doesn't jump |
 | Home button | The keyboard draws its own globe key, which newer iPhones get from iOS |
 | No Dynamic Island or Action button | The mark on the keyboard is the only status there is |
