@@ -116,6 +116,7 @@ class HistoryManager: ObservableObject {
         logger.log("Added \(kind.rawValue) to history (\(text.count) characters)", level: .info)
     }
     
+    #if canImport(AppKit)
     func copyToClipboard(_ entry: TranscriptionEntry) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
@@ -123,6 +124,7 @@ class HistoryManager: ObservableObject {
         
         logger.log("Copied transcription to clipboard: \(entry.id)", level: .info)
     }
+    #endif
     
     /// Raising the limit keeps more entries from now on. Lowering it removes the
     /// oldest entries, and their recordings, right away.
