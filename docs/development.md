@@ -35,6 +35,7 @@ uttr/
 │   ├── HotkeyManager.swift         # Global hotkeys
 │   ├── Transcription/              # Provider protocol + implementations
 │   └── ...
+├── iOS/                            # iPhone app and keyboard, a proof of concept (docs/ios.md)
 ├── docs/                           # Documentation
 ├── Tests/                          # Standalone tests
 ├── Tools/                          # build.sh and test.sh
