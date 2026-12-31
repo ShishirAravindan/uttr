@@ -12,6 +12,7 @@ final class PhoneSetup: ObservableObject {
     @Published private(set) var modelStatus: SpeechModelStatus?
     @Published private(set) var report = SharedStore.report
     @Published private(set) var history = SharedStore.makeHistory()
+    @Published private(set) var attempts = AttemptLog.attempts
 
     private var download: Task<Void, Never>?
 
@@ -29,6 +30,7 @@ final class PhoneSetup: ObservableObject {
         hasFullAccess = isKeyboardAdded && SharedStore.keyboardSeen != nil
         report = SharedStore.report
         history = SharedStore.makeHistory()
+        attempts = AttemptLog.attempts
         if download == nil { modelStatus = SharedStore.isDownloaded(choice) ? .ready : failure }
     }
 

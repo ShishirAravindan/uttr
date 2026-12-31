@@ -15,6 +15,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 28) {
                 header
                 setupSection
+                BackTapSection(attempts: setup.attempts)
                 trySection
                 modelSection
                 HistorySection(history: setup.history, onClear: setup.clearHistory)
@@ -29,7 +30,18 @@ struct HomeView: View {
         .onChange(of: scenePhase) { _, phase in if phase == .active { setup.refresh() } }
         .onChange(of: isTrying) { setup.refresh() }
         #if DEBUG
-        .task { if ProcessInfo.processInfo.arguments.contains("-try") { isTrying = true } }
+        .task {
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-try") { isTrying = true }
+            if arguments.contains("-dictate") {
+                for _ in 0..<2 {
+                    do { _ = try await DictateIntent().perform() } catch { print("UTTR-CHECK dictate: \(error)") }
+                    try? await Task.sleep(for: .seconds(3))
+                }
+                setup.refresh()
+                AttemptLog.attempts.forEach { print("UTTR-CHECK \($0.text)") }
+            }
+        }
         #endif
     }
 
