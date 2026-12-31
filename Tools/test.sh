@@ -44,7 +44,7 @@ test_sources() {
             echo -parse-as-library Swift/Logger.swift Swift/HistoryManager.swift Swift/QuickControls.swift \
                 Tests/QuickControlsTests.swift ;;
         mark)
-            echo -parse-as-library Swift/Design/MarkGeometry.swift Swift/Design/MarkView.swift Tests/MarkTests.swift ;;
+            echo -parse-as-library Swift/Design/MarkGeometry.swift Swift/Design/MarkLayers.swift Swift/Design/MarkView.swift Tests/MarkTests.swift ;;
         *)
             return 1 ;;
     esac

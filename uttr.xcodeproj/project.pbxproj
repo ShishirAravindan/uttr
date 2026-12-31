@@ -74,6 +74,7 @@
 		6AF1A0432E9B000000000001 /* HuggingFace in Frameworks */ = {isa = PBXBuildFile; productRef = 6AF1A0422E9B000000000001 /* HuggingFace */; };
 		6AF1A0332E9B000000000001 /* MLXAudioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6AF1A0322E9B000000000001 /* MLXAudioCore */; };
 		6AF1A0232E9B000000000001 /* MLX in Frameworks */ = {isa = PBXBuildFile; productRef = 6AF1A0222E9B000000000001 /* MLX */; };
+		105A00000000000000000002 /* MarkLayers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 105A00000000000000000001 /* MarkLayers.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -140,6 +141,7 @@
 		AF1701512E9B000000000001 /* VoiceModelFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VoiceModelFiles.swift; path = Swift/Speech/VoiceModelFiles.swift; sourceTree = "<group>"; };
 		AF1701412E9B000000000001 /* ReadAloudVoices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReadAloudVoices.swift; path = Swift/Speech/ReadAloudVoices.swift; sourceTree = "<group>"; };
 		AF1701312E9B000000000001 /* ReadAloudVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReadAloudVoice.swift; path = Swift/Speech/ReadAloudVoice.swift; sourceTree = "<group>"; };
+		105A00000000000000000001 /* MarkLayers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkLayers.swift; path = Swift/Design/MarkLayers.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -224,6 +226,7 @@
 				6AF2A0032E9B000000000001 /* FluidAudioProvider.swift */,
 				AA1100012E9B000000000001 /* DesignTokens.swift */,
 				BB5100112E9B000000000001 /* MarkGeometry.swift */,
+				105A00000000000000000001 /* MarkLayers.swift */,
 				BB5100012E9B000000000001 /* MarkView.swift */,
 				AA1100032E9B000000000001 /* Assets.xcassets */,
 			);
@@ -383,6 +386,7 @@
 				6AF2A0042E9B000000000001 /* FluidAudioProvider.swift in Sources */,
 				AA1100022E9B000000000001 /* DesignTokens.swift in Sources */,
 				BB5100122E9B000000000001 /* MarkGeometry.swift in Sources */,
+				105A00000000000000000002 /* MarkLayers.swift in Sources */,
 				BB5100022E9B000000000001 /* MarkView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
