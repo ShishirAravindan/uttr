@@ -63,19 +63,17 @@ enum ActionState: Equatable {
 
 /// What the menu-bar icon shows. Derived from state, never set by features.
 enum StatusPhase: Equatable {
-    case ready, loadingVoice, recording, processing, transforming, speaking
+    case ready, loading, recording, processing, transforming, speaking
 }
 
 extension ActionState {
-    /// Reads take well under a second, so they keep the ready icon.
     var phase: StatusPhase {
         switch self {
-        case .idle, .readingSelection: return .ready
+        case .idle: return .ready
         case .capturing: return .recording
         case .transcribing: return .processing
-        case .cleaning, .inserting: return .transforming
-        case .instructing(_, let stage, _): return stage == .reading ? .ready : .transforming
-        case .preparingVoice: return .loadingVoice
+        case .cleaning, .inserting, .instructing: return .transforming
+        case .readingSelection, .preparingVoice: return .loading
         case .speaking: return .speaking
         }
     }

@@ -13,17 +13,17 @@ class NotificationManager: ObservableObject {
     }
     
     // MARK: - Public Methods
-    func showAppInitializationSuccess() {
+    func showModelDownloaded() {
         DispatchQueue.main.async {
-            self.logger.log("App initialization success", level: .debug)
-            self.playAppStartSound()
+            self.logger.log("Model downloaded", level: .debug)
+            self.playModelDownloadedSound()
         }
     }
     
     func showAppInitializationError(_ message: String) {
         DispatchQueue.main.async {
             self.logger.log("App initialization error: \(message)", level: .debug)
-            self.playAppErrorSound()
+            self.playErrorSound()
         }
     }
     
@@ -55,24 +55,21 @@ class NotificationManager: ObservableObject {
         }
     }
     
+    func showLeftOnClipboard() {
+        DispatchQueue.main.async {
+            self.logger.log("Text left on the clipboard", level: .debug)
+            self.playClipboardSound()
+        }
+    }
+
     // MARK: - Private Methods
-    private func playAppStartSound() {
+    private func playModelDownloadedSound() {
         if let sound = NSSound(named: "Ping") {
             sound.play()
             logger.log("Played 'Ping' success sound", level: .debug)
         } else {
             NSSound.beep()
             logger.log("'Ping' sound not found, using beep fallback", level: .debug)
-        }
-    }
-    
-    private func playAppErrorSound() {
-        if let sound = NSSound(named: "Frog") {
-            sound.play()
-            logger.log("Played 'Frog' error sound", level: .debug)
-        } else {
-            NSSound.beep()
-            logger.log("'Frog' sound not found, using beep fallback", level: .debug)
         }
     }
     
@@ -87,8 +84,18 @@ class NotificationManager: ObservableObject {
         }
     }
     
+    private func playClipboardSound() {
+        if let sound = NSSound(named: "Tink") {
+            sound.play()
+            logger.log("Played 'Tink' clipboard sound", level: .debug)
+        } else {
+            NSSound.beep()
+            logger.log("'Tink' sound not found, using beep fallback", level: .debug)
+        }
+    }
+
     private func playErrorSound() {
-        // Use system sound for error (for the transcription error)
+        // Use system sound for every failure
         if let sound = NSSound(named: "Sosumi") {
             sound.play()
             logger.log("Played 'Sosumi' error sound", level: .debug)

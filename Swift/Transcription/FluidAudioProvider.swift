@@ -33,6 +33,11 @@ class FluidAudioProvider: TranscriptionProvider {
 
     var displayName: String { version.displayName }
 
+    var isDownloaded: Bool {
+        let version = version.asrVersion
+        return AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: version), version: version)
+    }
+
     init(version: ParakeetVersion) {
         self.version = version
     }

@@ -75,8 +75,9 @@ or another microphone and include the device details with your report.
 
 The selected Parakeet model downloads and loads during provider preparation on
 launch, and again when switching providers. Its first download is roughly 600 MB.
-Recording is blocked until preparation succeeds. Check network access and the
-FluidAudio log entries if loading fails; cached models are reused on later launches.
+Recording is blocked until preparation succeeds. If loading fails you hear Sosumi;
+press the recording shortcut to try again. Check network access and the FluidAudio
+log entries if it keeps failing; cached models are reused on later launches.
 
 ### Poor accuracy
 

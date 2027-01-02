@@ -6,28 +6,28 @@ final class MenuBarFeedback: ActionFeedback {
     private let icon: MenuBarIconManager
     private let notifications: NotificationManager
     private let currentPhase: () -> StatusPhase
-    private let isModelReady: () -> Bool
+    private let speechModel: () -> SpeechModelState
     private let onModelLoading: () -> Void
 
     init(icon: MenuBarIconManager,
          notifications: NotificationManager,
          currentPhase: @escaping () -> StatusPhase,
-         isModelReady: @escaping () -> Bool,
+         speechModel: @escaping () -> SpeechModelState,
          onModelLoading: @escaping () -> Void) {
         self.icon = icon
         self.notifications = notifications
         self.currentPhase = currentPhase
-        self.isModelReady = isModelReady
+        self.speechModel = speechModel
         self.onModelLoading = onModelLoading
     }
 
     func render(_ phase: StatusPhase) {
         switch phase {
-        case .ready: isModelReady() ? icon.setReadyState() : icon.setLoadingState()
+        case .ready: speechModel() == .loading ? icon.setLoadingState() : icon.setReadyState()
         case .recording: icon.setRecordingState()
         case .processing: icon.setProcessingState()
         case .transforming: icon.setTransformingState()
-        case .loadingVoice: icon.setLoadingState()
+        case .loading: icon.setLoadingState()
         case .speaking: icon.setSpeakingState()
         }
     }
@@ -53,7 +53,7 @@ final class MenuBarFeedback: ActionFeedback {
             notifications.showTranscriptionSuccess()
             if flash { icon.showSuccessState(then: restore) }
         case .leftOnClipboard:
-            notifications.showTranscriptionSuccess()
+            notifications.showLeftOnClipboard()
             if flash { icon.showClipboardState(then: restore) }
         case .failure(let message):
             notifications.showTranscriptionError(message)
