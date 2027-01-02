@@ -9,6 +9,10 @@ struct SpeechProgress: Equatable {
     let index: Int
     let count: Int
     let isBuffering: Bool
+
+    var status: SpeechStatus {
+        SpeechStatus(isBuffering: isBuffering, section: SpeechSection(number: index + 1, count: count))
+    }
 }
 
 @MainActor

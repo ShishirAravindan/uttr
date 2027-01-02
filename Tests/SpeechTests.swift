@@ -90,22 +90,23 @@ struct SpeechTests {
         let first = FakeVoice()
         let second = FakeVoice()
         let readAloud = ReadAloud(engine: first, logger: logger)
-        var updates: [[Bool]] = []
-        readAloud.onPlaybackChanged = { updates.append([$0, $1]) }
+        var updates: [SpeechStatus] = []
+        readAloud.onPlaybackChanged = { updates.append($0) }
+        let waiting = SpeechStatus(isBuffering: true)
+        let playing = SpeechStatus(isBuffering: false, section: SpeechSection(number: 1, count: 2))
 
         readAloud.playbackRate = 1.35
         readAloud.speak("first") { _ in }
         precondition(first.playbackRate == 1.35 && first.isSpeaking)
-        precondition(updates == [[true, false]])
+        precondition(updates == [waiting])
 
         // Skip appears when a later section exists. The same read stays active.
         readAloud.skip()
-        first.isBuffering = false
-        first.canSkip = true
+        first.status = playing
         first.onPlaybackChanged?()
         readAloud.skip()
         precondition(first.skips == 1 && first.isSpeaking)
-        precondition(updates == [[true, false], [false, true]])
+        precondition(updates == [waiting, playing])
 
         let staleProgress = first.onPlaybackChanged
         readAloud.useEngine(second)
@@ -115,7 +116,7 @@ struct SpeechTests {
         readAloud.speak("second") { _ in }
         staleProgress?()
         precondition(second.playbackRate == 1.15 && second.isSpeaking)
-        precondition(updates == [[true, false], [false, true], [true, false]])
+        precondition(updates == [waiting, playing, waiting])
         await readAloud.teardown()
     }
 
@@ -156,8 +157,7 @@ final class FakeVoice: SpeechEngine {
     var stops = 0
     var skips = 0
     var playbackRate = 1.0
-    var isBuffering = true
-    var canSkip = false
+    var status = SpeechStatus(isBuffering: true)
     var onPlaybackChanged: (() -> Void)?
     var teardowns = 0
     var completion: ((SpeechCompletion) -> Void)?

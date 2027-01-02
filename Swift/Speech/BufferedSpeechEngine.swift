@@ -8,10 +8,8 @@ final class BufferedSpeechEngine: SpeechEngine {
     private let release: () async -> Void
 
     var isSpeaking: Bool { pipeline.isActive }
-    var isBuffering: Bool { pipeline.progress?.isBuffering == true }
-    var canSkip: Bool {
-        guard let progress = pipeline.progress else { return false }
-        return progress.index + 1 < progress.count
+    var status: SpeechStatus {
+        pipeline.progress?.status ?? SpeechStatus(isBuffering: false)
     }
     var playbackRate: Double {
         get { player.playbackRate }
@@ -37,7 +35,7 @@ final class BufferedSpeechEngine: SpeechEngine {
     }
 
     func skip() {
-        if canSkip { pipeline.skip() }
+        if status.canSkip { pipeline.skip() }
     }
 
     func stop() {

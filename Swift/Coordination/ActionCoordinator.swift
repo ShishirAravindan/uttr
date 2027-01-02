@@ -16,13 +16,16 @@ enum ActionOutcome: Equatable {
 enum ReadAloudPlayback: Equatable {
     case readingSelection
     case loadingVoice
-    case buffering(canSkip: Bool)
-    case playing(canSkip: Bool)
+    case buffering(SpeechSection?)
+    case playing(SpeechSection?)
 
     var canSkip: Bool {
         switch self {
         case .readingSelection, .loadingVoice: return false
-        case .buffering(let canSkip), .playing(let canSkip): return canSkip
+        case .buffering(let section):
+            return SpeechStatus(isBuffering: true, section: section).canSkip
+        case .playing(let section):
+            return SpeechStatus(isBuffering: false, section: section).canSkip
         }
     }
 
@@ -31,7 +34,8 @@ enum ReadAloudPlayback: Equatable {
         case .readingSelection: return "Reading selection…"
         case .loadingVoice: return "Loading voice…"
         case .buffering: return "Buffering…"
-        case .playing: return "Reading aloud"
+        case .playing(let section?): return "\(section.number) of \(section.count)"
+        case .playing(nil): return "Reading"
         }
     }
 }
@@ -72,6 +76,8 @@ struct ActionServices {
     var dictationCleanupEnabled: @MainActor () -> Bool
     var accessibilityGranted: @MainActor () -> Bool
     var instructAvailable: @MainActor () -> Bool
+    var closeQuickControls: @MainActor () -> Bool = { false }
+    var waitForKeyboard: @MainActor () async throws -> Void = { try await Task.sleep(for: .milliseconds(50)) }
     var readSelection: @MainActor () async -> String?
     var speak: @MainActor (String, @escaping (SpeechCompletion) -> Void) -> Void
     var stopSpeech: @MainActor () -> Void
@@ -106,7 +112,7 @@ final class ActionCoordinator {
             switch state {
             case .readingSelection: readAloudPlayback = .readingSelection
             case .preparingVoice: readAloudPlayback = .loadingVoice
-            case .speaking: readAloudPlayback = .buffering(canSkip: false)
+            case .speaking: readAloudPlayback = .buffering(nil)
             default: readAloudPlayback = nil
             }
             stallTimer?.cancel()
@@ -185,10 +191,10 @@ final class ActionCoordinator {
         }
     }
 
-    func updateReadAloudPlayback(isBuffering: Bool, canSkip: Bool) {
+    func updateReadAloudPlayback(_ status: SpeechStatus) {
         guard case .speaking = state else { return }
-        readAloudPlayback = isBuffering ? .buffering(canSkip: canSkip) : .playing(canSkip: canSkip)
-        if isBuffering { startStallTimer() } else {
+        readAloudPlayback = status.isBuffering ? .buffering(status.section) : .playing(status.section)
+        if status.isBuffering { startStallTimer() } else {
             stallTimer?.cancel()
             stallTimer = nil
             awaitingAudio = false
@@ -382,10 +388,34 @@ final class ActionCoordinator {
         }
     }
 
-    /// Pastes only into the app the action started in; if focus moved, the text waits on the clipboard.
+    private func readSelection() async -> String? {
+        let target = services.frontmostPID()
+        if services.closeQuickControls() {
+            do { try await services.waitForKeyboard() } catch { return nil }
+            guard !Task.isCancelled, !isShutDown, let target, services.frontmostPID() == target else { return nil }
+        }
+        return await services.readSelection()
+    }
+
     private func deliver(_ text: String, target: pid_t?, done: @escaping @MainActor (Delivery) -> Void) {
-        if let target, let front = services.frontmostPID(), front != target {
-            logger.log("Frontmost app changed; leaving the text on the clipboard", level: .info)
+        guard target != nil, services.frontmostPID() == target, services.closeQuickControls() else {
+            return pasteIfFocused(text, target: target, done: done)
+        }
+        Task { @MainActor [weak self] in
+            guard let self, !isShutDown else { return }
+            do { try await services.waitForKeyboard() } catch {
+                if !isShutDown { done(.failed) }
+                return
+            }
+            guard !isShutDown else { return }
+            pasteIfFocused(text, target: target, done: done)
+        }
+    }
+
+    /// Check focus after any keyboard handoff, immediately before posting the paste.
+    private func pasteIfFocused(_ text: String, target: pid_t?, done: @escaping @MainActor (Delivery) -> Void) {
+        guard let target, services.frontmostPID() == target else {
+            logger.log("Cannot confirm the original app; leaving the text on the clipboard", level: .info)
             services.copyToClipboard(text)
             done(.leftOnClipboard)
             return
@@ -496,7 +526,7 @@ final class ActionCoordinator {
     private func runInstruct(_ run: Int, _ target: pid_t?, _ cleanup: @MainActor (String) async throws -> CleanupResult) async {
         await drainCancelled()
         guard isActive(run) else { return }
-        let selection = await services.readSelection()
+        let selection = await readSelection()
         guard isActive(run) else { return }
         guard let selection else { return conclude(run, .failure("No text selected")) }
         setStage(run, .instructing(run: run, stage: .cleaning, target: target))
@@ -536,7 +566,7 @@ final class ActionCoordinator {
     private func runReadAloud(_ run: Int, prepare: ActionServices.VoicePreparation) async {
         await drainCancelled()
         guard isActive(run) else { return }
-        let selection = await services.readSelection()
+        let selection = await readSelection()
         guard isActive(run) else { return }
         guard let selection else { return conclude(run, .failure("No text selected")) }
         await prepare { [self] in

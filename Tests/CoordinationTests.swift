@@ -14,6 +14,7 @@ struct CoordinationTests {
         await checkIdleAfterBackgroundPaste()
         await checkRecordingOverCleaning()
         await checkFocusChange()
+        await checkKeyboardHandoff()
         await checkReadAloud()
         await checkWaitingForVoice()
         await checkReadAloudTransport()
@@ -237,6 +238,40 @@ extension CoordinationTests {
     }
 
     @MainActor
+    static func checkKeyboardHandoff() async {
+        for moved in [false, true] {
+            let h = Harness()
+            h.keyboardGate = Gate()
+            h.coordinator.request(.toggleRecord)
+            h.coordinator.request(.toggleRecord)
+            await settle()
+            h.transcriptions[0].open(.success("hello"))
+            await settle()
+            precondition(h.handoffs == 1 && h.pastes.isEmpty && h.clipboard.isEmpty)
+            if moved { h.frontmost = 99 }
+            h.keyboardGate?.open(())
+            await settle()
+            precondition(h.history == ["dictation:hello"])
+            precondition(h.pastes == (moved ? [] : ["hello"]))
+            precondition(h.clipboard == (moved ? ["hello"] : []))
+            precondition(h.feedback.reports == [.init(moved ? .leftOnClipboard : .success, flash: true)])
+        }
+
+        for cancel in [false, true] {
+            let h = Harness()
+            h.keyboardGate = Gate()
+            h.coordinator.request(.readAloud)
+            await settle()
+            precondition(h.handoffs == 1 && h.reads == 0)
+            if cancel { h.coordinator.stopReadAloud() } else { h.frontmost = 99 }
+            h.keyboardGate?.open(())
+            await settle()
+            precondition(h.reads == 0 && h.spoken.isEmpty && h.history.isEmpty)
+            precondition(h.coordinator.state == .idle)
+        }
+    }
+
+    @MainActor
     static func checkFocusChange() async {
         let dictation = Harness()
         dictation.coordinator.request(.toggleRecord)
@@ -379,6 +414,8 @@ extension CoordinationTests {
         precondition(reader.spoken == ["first selection"] && reader.history == ["readAloud:first selection"])
     }
 
+    static let section = SpeechSection(number: 1, count: 2)
+
     @MainActor
     static func checkReadAloudTransport() async {
         let h = Harness()
@@ -396,18 +433,33 @@ extension CoordinationTests {
         precondition(h.skips == 0)
         h.selections[0].open("two sections")
         await settle()
-        precondition(h.coordinator.readAloudPlayback == .buffering(canSkip: false))
+        precondition(h.coordinator.readAloudPlayback == .buffering(nil))
 
-        h.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        h.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
         h.coordinator.skipReadAloud()
         precondition(h.skips == 1 && h.history.count == 1)
         h.coordinator.stopReadAloud()
-        h.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        h.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
         h.coordinator.skipReadAloud()
         precondition(h.stops == 1 && h.skips == 1 && h.coordinator.state == .idle)
-        precondition(statuses == [.readingSelection, .buffering(canSkip: false), .playing(canSkip: true), nil])
+        precondition(statuses == [.readingSelection, .buffering(nil), .playing(section), nil])
         h.coordinator.shutDown()
         await settle()
+
+        // A change of section alone is published, and the last section can't be skipped.
+        let sectioned = Harness()
+        await sectioned.startReading()
+        var titles: [String] = []
+        sectioned.coordinator.onReadAloudPlaybackChanged = { titles.append($0?.title ?? "idle") }
+        for number in [1, 2, 2] {
+            sectioned.coordinator.updateReadAloudPlayback(
+                SpeechStatus(isBuffering: false, section: SpeechSection(number: number, count: 2)))
+        }
+        sectioned.coordinator.skipReadAloud()
+        precondition(sectioned.skips == 0)
+        sectioned.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false))
+        precondition(titles == ["1 of 2", "2 of 2", "Reading"])
+        sectioned.coordinator.stopReadAloud()
     }
 
     /// Both selection shortcuts answer the press, before the selection arrives.
@@ -439,27 +491,27 @@ extension CoordinationTests {
         let steady = Harness(stallDelay: .seconds(60))
         await steady.startReading()
         precondition(steady.feedback.renders == [.loading])
-        steady.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        steady.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: true, section: section))
         precondition(steady.feedback.renders == [.loading])
-        steady.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
-        steady.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        steady.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
+        steady.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: true, section: section))
         await settle()
-        steady.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        steady.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
         precondition(steady.feedback.renders == [.loading, .speaking])
         steady.coordinator.stopReadAloud()
 
         // A longer pause shows loading until the voice resumes.
         let stalled = Harness(stallDelay: .milliseconds(10))
         await stalled.startReading()
-        stalled.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
-        stalled.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        stalled.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
+        stalled.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: true, section: section))
         try? await Task.sleep(for: .milliseconds(200))
         precondition(stalled.feedback.renders == [.loading, .speaking, .loading])
-        stalled.coordinator.updateReadAloudPlayback(isBuffering: false, canSkip: true)
+        stalled.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: false, section: section))
         precondition(stalled.feedback.renders == [.loading, .speaking, .loading, .speaking])
 
         // Stopping during a gap leaves nothing behind to change the icon.
-        stalled.coordinator.updateReadAloudPlayback(isBuffering: true, canSkip: true)
+        stalled.coordinator.updateReadAloudPlayback(SpeechStatus(isBuffering: true, section: section))
         stalled.coordinator.stopReadAloud()
         try? await Task.sleep(for: .milliseconds(200))
         precondition(stalled.feedback.renders.last == .ready && stalled.feedback.renders.count == 5)
@@ -678,6 +730,8 @@ final class Harness {
     var cleanupModel = "apple"
     var usedCleanupModels: [String] = []
     var frontmost: pid_t = 10
+    var keyboardGate: Gate<Void>?
+    var handoffs = 0
     var holdPastes = false
     var captures = 0
     var stops = 0
@@ -722,6 +776,11 @@ final class Harness {
             dictationCleanupEnabled: { [unowned self] in cleanDictation },
             accessibilityGranted: { true },
             instructAvailable: { true },
+            closeQuickControls: { [unowned self] in keyboardGate != nil },
+            waitForKeyboard: { [unowned self] in
+                handoffs += 1
+                await keyboardGate?.wait()
+            },
             readSelection: { [unowned self] in
                 reads += 1
                 readsInFlight += 1
