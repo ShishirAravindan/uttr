@@ -33,18 +33,38 @@ class FluidAudioProvider: TranscriptionProvider {
 
     var displayName: String { version.displayName }
 
+    var shortName: String {
+        switch version {
+        case .v2: return "Parakeet v2"
+        case .v3: return "Parakeet v3"
+        }
+    }
+
+    var modelDirectory: URL {
+        AsrModels.defaultCacheDirectory(for: version.asrVersion)
+    }
+
     var isDownloaded: Bool {
-        let version = version.asrVersion
-        return AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: version), version: version)
+        AsrModels.modelsExist(at: modelDirectory, version: version.asrVersion)
     }
 
     init(version: ParakeetVersion) {
         self.version = version
     }
 
-    func prepare() async throws {
+    func prepare(onProgress: @escaping @MainActor (SpeechModelStatus) -> Void) async throws {
         logger.log("Downloading/loading \(version.displayName) models…", level: .info)
-        let models = try await AsrModels.downloadAndLoad(version: version.asrVersion)
+        let models = try await AsrModels.downloadAndLoad(version: version.asrVersion) { progress in
+            let step: SpeechModelStatus.Step
+            switch progress.phase {
+            case .listing: step = .listingFiles
+            case .downloading(_, let totalFiles): step = .downloading(totalFiles: totalFiles)
+            case .compiling: step = .compiling
+            }
+            let status = SpeechModelStatus.during(step, fraction: progress.fractionCompleted)
+            // FluidAudio calls from any queue; the main queue keeps the order.
+            DispatchQueue.main.async { MainActor.assumeIsolated { onProgress(status) } }
+        }
         asr = AsrManager(config: .default, models: models)
         logger.log("\(displayName) ready", level: .info)
     }

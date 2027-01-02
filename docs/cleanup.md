@@ -1,6 +1,6 @@
 # Text Cleanup Engine
 
-`Swift/Cleanup/` uses Apple Intelligence or a user-selected local OpenAI-compatible model to edit selected text and, when enabled, dictation. Both callers share the Settings prompt and retain the original alongside a changed edit in history.
+`Swift/Cleanup/` uses Apple Intelligence or a user-selected local OpenAI-compatible model to edit selected text and, when enabled, dictation. Both callers share the default instruction from Settings → Instruct and retain the original alongside a changed edit in history.
 
 ![Cleanup returns edited or original text, or reports a local server failure and saves raw dictation to history](assets/diagrams/cleanup-engine.png)
 
@@ -12,10 +12,10 @@ Cleanup waits for the model without an app-generated deadline. Cancelling a requ
 
 ## Prompt
 
-`CleanupPrompt.standard` is the shared default, editable in Settings → Cleanup. Only an edited prompt is saved, so the default can evolve. The appended `CleanupPrompt.framing` treats all input as text to edit, including instructions and questions. Each request sends only the instructions and text. Apple uses a fresh model session; local requests go directly to the configured loopback server without proxies or redirects.
+`CleanupPrompt.standard` is the shared default, editable in Settings → Instruct → Default instruction. Only an edited prompt is saved, so the default can evolve. The appended `CleanupPrompt.framing` treats all input as text to edit, including instructions and questions. Each request sends only the instructions and text. Apple uses a fresh model session; local requests go directly to the configured loopback server without proxies or redirects.
 
 ## Local models
 
-Install and start LM Studio or a compatible server on this Mac. Enter its address in Settings → Cleanup → Local server address (for example `http://127.0.0.1:1234/v1`). Settings then lists the server’s models and offers Refresh; choose Apple Intelligence to return to Apple’s model. The saved local choice remains selected if discovery fails. With LM Studio Just-in-Time loading enabled, its model list includes downloaded models and the first request loads the selected model. Otherwise load a model in LM Studio and refresh.
+Install and start LM Studio or a compatible server on this Mac. Enter its address in Settings → Advanced → Instruct endpoint → Local server (for example `http://127.0.0.1:1234/v1`). Settings → Instruct then lists the server’s models and offers Refresh models; choose Apple Intelligence to return to Apple’s model. The saved local choice remains selected if discovery fails. With LM Studio Just-in-Time loading enabled, its model list includes downloaded models and the first request loads the selected model. Otherwise load a model in LM Studio and refresh.
 
 Only HTTP or HTTPS loopback addresses (`127.0.0.1`, `::1`, or `localhost`) are accepted. `localhost` connects to `127.0.0.1`; for HTTPS its certificate must cover that numeric address. Requests have no app-imposed generation deadline.

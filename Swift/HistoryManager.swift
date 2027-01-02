@@ -10,8 +10,8 @@ enum HistoryEntryKind: String, Codable {
     var title: String {
         switch self {
         case .dictation: return "Dictation"
-        case .readAloud: return "Read aloud"
-        case .cleanup: return "Cleanup"
+        case .readAloud: return "Read Aloud"
+        case .cleanup: return "Instruct"
         }
     }
 }

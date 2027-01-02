@@ -32,7 +32,7 @@ On first launch, uttr downloads the Parakeet model (~600 MB) in the background. 
 
 Settings are stored at `~/Library/Application Support/uttr/settings.yaml`.
 
-Configure via menu bar → Settings, or edit the YAML directly.
+Configure in Settings (⌘,, or the gear in the menu-bar popover), or edit the YAML directly.
 
 See [Configuration Guide](docs/configuration.md) for all options.
 

@@ -11,24 +11,20 @@ struct uttr: App {
     #endif
 
     var body: some Scene {
-        Settings {
-            SettingsWindowView(
-                settings: appDelegate.settingsManager,
-                permissions: appDelegate.permissionManager,
-                voices: appDelegate.readAloudVoices
-            )
-        }
-        .defaultSize(width: 520, height: 580)
-        #if !DEBUG
+        // The app needs a scene, but the Settings window is AppDelegate's so there is only ever one.
+        Settings { EmptyView() }
         .commands {
-            CommandGroup(after: .appSettings) {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { appDelegate.showSettings() }
+                    .keyboardShortcut(",")
+                #if !DEBUG
                 if updates.available {
                     Button("Check for Updates…") { updates.check() }
                         .disabled(!updates.canCheck)
                 }
+                #endif
             }
         }
-        #endif
     }
 }
 
@@ -49,20 +45,26 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
     private var menuBarIconManager: MenuBarIconManager?
     private var eventMonitor: Any?
 
-    // History window
-    private var historyWindow: NSWindow?
-    private var historyWindowController: NSWindowController?
-
     // Settings window
     private var settingsWindow: NSWindow?
     private var settingsWindowController: NSWindowController?
+    private var settingsModel: SettingsModel?
 
     @MainActor lazy var readAloudVoices = ReadAloudVoices()
     private var readAloud: ReadAloud?
     private var textCleanup: TextCleanup?
     private var coordinator: ActionCoordinator?
 
-    private var speechModel = SpeechModelState.loading
+    /// Goes up whenever a load starts or is abandoned, so a stale one can't report.
+    private var speechModelLoad = 0
+
+    private var speechModel: SpeechModelState {
+        switch settingsManager.speechModelStatus {
+        case .loading, .downloading: return .loading
+        case .ready: return .ready
+        case .failed: return .failed
+        }
+    }
 
     // MARK: - App Lifecycle
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -133,7 +135,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
 
         // Wire popover callbacks
         popoverViewModel.onOpenSettings   = { [weak self] in self?.openSettingsWindow() }
-        popoverViewModel.onOpenHistory    = { [weak self] in self?.openHistoryWindow() }
+        popoverViewModel.onOpenHistory    = { [weak self] in self?.openSettingsWindow(page: .history) }
         popoverViewModel.onStopReadAloud = { [weak self] in
             MainActor.assumeIsolated { self?.coordinator?.stopReadAloud() }
         }
@@ -214,8 +216,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
     }
 
     private func startTranscriptionProvider() {
-        speechModel = .loading
-        settingsManager.providerStatus = "Loading…"
+        speechModelLoad += 1
+        let load = speechModelLoad
+        settingsManager.speechModelStatus = .loading(retryHint: false)
         MainActor.assumeIsolated {
             if (coordinator?.phase ?? .ready) == .ready { menuBarIconManager?.setLoadingState() }
         }
@@ -223,12 +226,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
             guard let self, let provider = self.transcriptionProvider else { return }
             let needsDownload = !provider.isDownloaded
             do {
-                try await provider.prepare()
+                try await provider.prepare { progress in
+                    guard load == self.speechModelLoad else { return }
+                    let status = self.settingsManager.speechModelStatus
+                    let updated = status.updated(with: progress)
+                    if updated != status { self.settingsManager.speechModelStatus = updated }
+                }
                 await MainActor.run {
-                    guard self.transcriptionProvider === provider else { return }
-                    self.speechModel = .ready
+                    guard load == self.speechModelLoad else { return }
+                    self.settingsManager.speechModelStatus = .ready
                     self.logger?.log("Transcription provider ready: \(provider.displayName)", level: .info)
-                    self.updateProviderStatus()
                     if needsDownload { self.notificationManager?.showModelDownloaded() }
                     if (self.coordinator?.phase ?? .ready) == .ready {
                         self.menuBarIconManager?.playLaunchTransition()
@@ -236,10 +243,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                 }
             } catch {
                 await MainActor.run {
-                    guard self.transcriptionProvider === provider else { return }
-                    self.speechModel = .failed
+                    guard load == self.speechModelLoad else { return }
+                    self.settingsManager.speechModelStatus = .failed(error.localizedDescription)
                     self.logger?.log("Failed to prepare transcription provider: \(error)", level: .error)
-                    self.settingsManager.providerStatus = "Failed — \(error.localizedDescription)"
                     self.notificationManager?.showAppInitializationError("Failed to prepare transcription provider")
                     if (self.coordinator?.phase ?? .ready) == .ready {
                         self.menuBarIconManager?.showErrorState()
@@ -249,8 +255,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         }
     }
 
-    private func updateProviderStatus() {
-        settingsManager.providerStatus = "Loaded · ~600 MB"
+    /// The Retry button in Settings; the same load ⌥L retries with.
+    private func retryTranscriptionProvider() {
+        guard speechModel == .failed else { return }
+        startTranscriptionProvider()
     }
 
     private func setupMenuBar() {
@@ -375,7 +383,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                 currentPhase: { [weak self] in self?.coordinator?.phase ?? .ready },
                 speechModel: { [weak self] in self?.speechModel ?? .loading },
                 onModelLoading: { [weak self] in
-                    self?.settingsManager.providerStatus = "Loading… (try again in a moment)"
+                    guard let settings = self?.settingsManager, case .loading = settings.speechModelStatus else { return }
+                    settings.speechModelStatus = .loading(retryHint: true)
                 }
             )
             let coordinator = ActionCoordinator(services: services, feedback: feedback)
@@ -397,53 +406,52 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
 
     // MARK: - Window Management
 
-    /// Public entry point used by the popover button and the SwiftUI Settings command.
+    /// Entry point for the app menu’s Settings command.
     func showSettings() {
         openSettingsWindow()
     }
 
-    private func openSettingsWindow() {
+    /// Brings the one Settings window forward, on `page` if given.
+    private func openSettingsWindow(page: SettingsPage? = nil) {
         logger?.log("Opening settings window", level: .info)
         closePopover()
 
-        if settingsWindow == nil {
+        let isNew = settingsWindow == nil
+        if isNew {
+            let model = SettingsModel(settings: settingsManager)
             let hostingController = NSHostingController(
-                rootView: SettingsWindowView(settings: settingsManager, permissions: permissionManager,
-                                             voices: MainActor.assumeIsolated { readAloudVoices })
+                rootView: SettingsWindowView(model: model, settings: settingsManager, permissions: permissionManager,
+                                             voices: MainActor.assumeIsolated { readAloudVoices },
+                                             onRetrySpeechModel: { [weak self] in self?.retryTranscriptionProvider() })
             )
-            settingsWindow = NSWindow(contentViewController: hostingController)
-            settingsWindow?.title = "Settings"
-            settingsWindow?.styleMask = [.titled, .closable, .miniaturizable]
-            settingsWindow?.setContentSize(NSSize(width: 520, height: 580))
-            settingsWindow?.center()
-            settingsWindow?.delegate = self
-            settingsWindowController = NSWindowController(window: settingsWindow)
+            // The default options would size the window to the page; bridging adds the sidebar button and title.
+            hostingController.sizingOptions = [.minSize]
+            hostingController.sceneBridgingOptions = [.toolbars, .title]
+
+            // The toolbar isn't bridged into a window made with NSWindow(contentViewController:).
+            let window = SettingsWindow(contentRect: .zero,
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
+            window.onToggleSidebar = { model.toggleSidebar() }
+            window.isReleasedWhenClosed = false
+            window.contentViewController = hostingController
+            window.setContentSize(NSSize(width: 760, height: 560))
+            window.center()
+            window.delegate = self
+            settingsModel = model
+            settingsWindow = window
+            settingsWindowController = NSWindowController(window: window)
         }
+        if let page { settingsModel?.page = page }
 
         NSApp.setActivationPolicy(.regular)
         settingsWindowController?.showWindow(nil)
         settingsWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-    }
-
-    private func openHistoryWindow() {
-        logger?.log("Opening history window", level: .info)
-
-        if historyWindow == nil {
-            let hostingController = NSHostingController(rootView: HomeTabView())
-            historyWindow = NSWindow(contentViewController: hostingController)
-            historyWindow?.title = "History"
-            historyWindow?.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            historyWindow?.setContentSize(NSSize(width: 520, height: 500))
-            historyWindow?.center()
-            historyWindow?.delegate = self
-            historyWindowController = NSWindowController(window: historyWindow)
+        // SwiftUI focuses a page's first text field, where stray typing could trim history.
+        if isNew {
+            DispatchQueue.main.async { [weak self] in self?.settingsWindow?.makeFirstResponder(nil) }
         }
-
-        NSApp.setActivationPolicy(.regular)
-        historyWindowController?.showWindow(nil)
-        historyWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func dismissIfNoWindows() {
@@ -457,16 +465,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
 
     // MARK: - Window Delegate
     func windowWillClose(_ notification: Notification) {
-        switch notification.object as? NSWindow {
-        case historyWindow:
-            historyWindow = nil
-            historyWindowController = nil
-        case settingsWindow:
-            settingsWindow = nil
-            settingsWindowController = nil
-        default:
-            break
-        }
+        guard notification.object as? NSWindow === settingsWindow else { return }
+        settingsModel?.endShortcutCapture()
+        settingsModel = nil
+        settingsWindow = nil
+        settingsWindowController = nil
     }
 
     // MARK: - Settings Handler
@@ -474,7 +477,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         logger?.log("Settings changed, swapping transcription provider", level: .info)
         hotkeyManager?.refreshHotkeyConfiguration()
 
-        settingsManager.providerStatus = "Loading…"
+        speechModelLoad += 1
+        settingsManager.speechModelStatus = .loading(retryHint: false)
         Task { [weak self] in
             guard let self else { return }
             await self.transcriptionProvider?.teardown()
@@ -497,12 +501,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
         if let readAloud { Task { @MainActor in await readAloud.teardown() } }
         if let textCleanup { Task { @MainActor in await textCleanup.shutDown() } }
         closePopover()
-        historyWindow?.close()
-        historyWindow = nil
-        historyWindowController = nil
         settingsWindow?.close()
-        settingsWindow = nil
-        settingsWindowController = nil
         NotificationCenter.default.removeObserver(self)
         logger?.log("App terminating")
     }

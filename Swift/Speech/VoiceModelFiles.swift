@@ -46,21 +46,7 @@ struct VoiceModelFiles {
     func storedVoices() -> [StoredVoice] {
         ExpressiveSpeechModel.allCases.compactMap { model in
             guard let directory = storedDirectory(for: model) else { return nil }
-            let keys: Set<URLResourceKey> = [
-                .isRegularFileKey, .isSymbolicLinkKey, .fileResourceIdentifierKey,
-                .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey
-            ]
-            guard let files = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: Array(keys))
-            else { return nil }
-            var allocatedBytes: Int64 = 0
-            var countedFiles = Set<AnyHashable>()
-            for case let file as URL in files {
-                guard let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true,
-                      values.isSymbolicLink == false else { continue }
-                if let identifier = values.fileResourceIdentifier as? AnyHashable,
-                   !countedFiles.insert(identifier).inserted { continue }
-                allocatedBytes += Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? values.fileSize ?? 0)
-            }
+            guard let allocatedBytes = DirectorySize.allocatedBytes(at: directory) else { return nil }
             let downloaded = isDownloaded(model)
             guard allocatedBytes > 0 || downloaded else { return nil }
             return StoredVoice(model: model, allocatedBytes: allocatedBytes, downloaded: downloaded)

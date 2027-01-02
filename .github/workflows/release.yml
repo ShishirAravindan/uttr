@@ -183,7 +183,7 @@ jobs:
           TAG: ${{ steps.version.outputs.previous }}
         run: |
           if [[ "$TAG" == v0.7.0 && -z "${UPDATE_NOTES//[[:space:]]/}" ]]; then
-            UPDATE_NOTES="Check for updates in Settings → About. You can also turn on automatic checks and choose when to install."
+            UPDATE_NOTES="Check for updates in Settings → General → About. You can also turn on automatic checks and choose when to install."
           fi
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p uttr.zip -D "$RUNNER_TEMP/previous"
           unzip -p "$RUNNER_TEMP/previous/uttr.zip" uttr.app/Contents/Info.plist > "$RUNNER_TEMP/previous.plist"
@@ -377,7 +377,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/package"
           if [[ "$PREVIOUS" == v0.7.0 ]]; then
-            printf '\nIf you use v0.7.0 or earlier, upgrade once using Homebrew or the ZIP below. Future updates are available from Settings → About.\n' >> notes.md
+            printf '\nIf you use v0.7.0 or earlier, upgrade once using Homebrew or the ZIP below. Future updates are available from Settings → General → About.\n' >> notes.md
           fi
           cat >> notes.md <<'NOTES'
 

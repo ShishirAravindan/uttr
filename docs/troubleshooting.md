@@ -15,8 +15,8 @@ The app is not notarized. To open it:
 
 ## Updating uttr
 
-Choose **Check for Updates…** in Settings → About, or from the uttr app menu
-while Settings or History is open. Automatic checks are optional. Even with
+Choose **Check for Updates…** in Settings → General → About, or from the uttr app menu
+while Settings is open. Automatic checks are optional. Even with
 them enabled, you decide when to download and install. Checks can wait for
 dictation and paste to finish. If a check fails, reconnect and try again.
 
@@ -25,6 +25,11 @@ without an update key, or v0.7.0 or earlier. For older releases, upgrade once
 with `brew upgrade --cask uttr` or replace the app with the latest GitHub ZIP.
 Move the app into Applications before opening it. If an update reports a
 signature error, keep the current installation and report the affected version.
+
+## Speech Model Didn't Load
+
+Settings → Dictate shows the reason. Reconnect if the first download failed, then
+click **Retry** or press the recording shortcut.
 
 ## Permission Issues
 
@@ -35,7 +40,7 @@ signature error, keep the current installation and report the affected version.
 3. Toggle it **off**, then **on** again
 4. Restart the app
 
-Use Settings → Permissions to request access again. The Accessibility action opens
+Use Settings → General → Permissions to request access again. The Accessibility action opens
 System Settings even after the one-time prompt has been dismissed. If the app is
 missing from the list, use the folder action beside the guidance to reveal the
 running app in Finder, then add it with **+**. The app refreshes its permissions
@@ -61,7 +66,7 @@ ad-hoc rebuild may need a fresh grant; see [Development](development.md#required
 ### "Recording failed" error
 
 - Check another app isn't using the microphone exclusively
-- Check Settings → Audio → Input device. A pinned microphone overrides the system default.
+- Check Settings → Dictate → Microphone. A pinned microphone overrides the system default.
 - Try unplugging and reconnecting external microphones
 
 If a pinned device is absent before recording, uttr falls back to the system
@@ -91,13 +96,13 @@ log entries if it keeps failing; cached models are reused on later launches.
 2. **Check Accessibility permission** — Required for paste simulation
 3. **Try a different app** — Some apps block paste simulation
 
-Open History from the menu-bar popover to recover and copy the transcription. The
+Open Settings → History to recover and copy the transcription. The
 app requests a history update even when the paste attempt fails.
 
 ## Log Files
 
-Go to Settings → Developer Mode and use **Open in Console** or **Show in Finder**
-next to `logs`. Each build opens its own log. To read the logs in Terminal:
+Go to Settings → Advanced → Developer and use **Open in Console** or **Show in
+Finder** next to `logs`. Each build opens its own log. To read the logs in Terminal:
 
 ```bash
 # App logs
@@ -112,7 +117,7 @@ log show --predicate 'process == "uttr"' --last 10m
 
 ## Reset Settings
 
-Choose **Reset…** next to **Reset uttr** in Settings. Settings and shortcuts go
+Choose **Reset settings** next to **Reset uttr** in Settings → Advanced. Settings and shortcuts go
 back to defaults right away. History is trimmed to the most recent 5 entries:
 older entries and their recordings are deleted, and this can't be undone.
 Downloaded models remain.

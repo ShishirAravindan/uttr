@@ -6,11 +6,11 @@ uttr uses a YAML configuration file stored at:
 ~/Library/Application Support/uttr/settings.yaml
 ```
 
-To open the YAML in your editor, go to Settings → Developer Mode and click
-**Open** next to `settings.yaml`. Quit uttr before editing the file, then relaunch
+To open the YAML in your editor, go to Settings → Advanced → Developer and click
+**Open in editor** next to `settings`. Quit uttr before editing the file, then relaunch
 to load the changes. Debug and Release share this file.
 
-**Reset uttr** in Settings puts every value in this file back to its default,
+**Reset uttr** in Settings → Advanced puts every value in this file back to its default,
 including shortcuts and the history limit. Lowering the limit to 5 deletes older
 history entries and their recordings right away, and can't be undone. Downloaded
 voices, permissions, and the automatic update choice stay as they are. The other
@@ -50,7 +50,7 @@ audio:
 
 Pins recording to a specific microphone. The value is a Core Audio **device UID** — stable across reboots and replugs, unlike the numeric device ID.
 
-Pick the device from Settings → Audio → Input device rather than writing the UID by hand. `null` (or omitting the `audio` block entirely) records from whatever macOS has set as the system default input.
+Pick the device from Settings → Dictate → Microphone rather than writing the UID by hand. `null` (or omitting the `audio` block entirely) records from whatever macOS has set as the system default input.
 
 If the pinned device isn't connected when you start a recording, uttr falls back to the system default and notes it in the log.
 
@@ -76,12 +76,13 @@ cleanup_hotkey:          # clean up the selection, default ⌥C (key code 8)
   modifiers: ["option"]
 ```
 
-Use Settings → Shortcuts to record a new hotkey — it sets these values automatically.
+Use the Shortcut row on the Dictate, Instruct, or Read Aloud page in Settings to
+record a new hotkey — it sets these values automatically.
 A shortcut needs at least one of command, option or control, and Settings rejects
 one that another action already uses. If another app already holds a shortcut,
 uttr logs the failure and registers the rest.
 
-### Text to Speech
+### Read-Aloud Voice
 
 `read_aloud_voice` saves the selected voice ID. Settings without this key use
 `kokoro`. Use `system` for the macOS voice or select an expressive preset in Settings.
@@ -92,8 +93,9 @@ files can reduce the transfer. uttr stores model files in
 `~/Library/Application Support/<bundle ID>/Voice Models/`, with separate caches
 for Debug and Release. The shared Chatterbox tokenizer uses the Hugging Face cache.
 
-**Voice Model Storage** in Settings shows how much space macOS reports for each
-model folder, including its cache, and which voice is in memory. Shared downloads
+**Settings → Advanced → Model storage** shows how much space macOS reports for the
+speech model and for each voice model folder, including its cache; a voice's status
+dot says whether it is in memory. Shared downloads
 outside the folder are excluded. The space reclaimed by removal depends on
 whether the file system shares blocks with other files. Reveal a model in Finder
 or remove it between reads. Removing the selected voice switches the choice to
@@ -129,9 +131,9 @@ cleanup:
   clean_dictation: false                          # clean dictation before pasting
 ```
 
-Settings → Cleanup → Local server address saves `cleanup.base_url`, the API prefix of an OpenAI-compatible server on this Mac, such as `http://127.0.0.1:1234/v1`. Press Return or leave the field to save it and reload the model list. Only `http` and `https` addresses on `localhost`, `127.0.0.1`, or `[::1]` are accepted, without a username, password, query, or fragment. An invalid address isn't saved, and an empty field removes the key.
+Settings → Advanced → Instruct endpoint → Local server saves `cleanup.base_url`, the API prefix of an OpenAI-compatible server on this Mac, such as `http://127.0.0.1:1234/v1`. Press Return or leave the field to save it and reload the model list. Only `http` and `https` addresses on `localhost`, `127.0.0.1`, or `[::1]` are accepted, without a username, password, query, or fragment. An invalid address isn't saved, and an empty field removes the key.
 
-Settings → Cleanup saves the chosen local model as `cleanup.model`, or clears it when Apple Intelligence is chosen. Unrelated saves preserve both values. Settings → Cleanup edits the prompt; Restore default removes the key. Both selection and dictation use the same prompt and framing; see [Cleanup](cleanup.md).
+Settings → Instruct saves the chosen local model as `cleanup.model`, or clears it when Apple Intelligence is chosen. Unrelated saves preserve both values. Settings → Instruct → Default instruction edits the prompt; Restore default removes the key. Both selection and Tidy dictation (`clean_dictation`) use the same prompt and framing; see [Cleanup](cleanup.md).
 
 ## Full Example
 
