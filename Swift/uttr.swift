@@ -505,7 +505,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
 
         speechModelLoad += 1
         settingsManager.speechModelStatus = .loading(retryHint: false)
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             guard let self else { return }
             await self.transcriptionProvider?.teardown()
             self.transcriptionProvider = TranscriptionProviderFactory.make(
