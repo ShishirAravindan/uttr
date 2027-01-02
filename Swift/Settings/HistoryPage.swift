@@ -146,7 +146,7 @@ private struct TranscriptionCard: View {
     @State private var isHovered = false
     @State private var showsOriginal = false
     @Environment(\.colorScheme) var scheme
-    
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             // Main Content
@@ -160,7 +160,7 @@ private struct TranscriptionCard: View {
                 }
                 .font(.system(size: 11))
                 .foregroundColor(.textTertiary(for: scheme))
-                
+
                 // Transcription Text
                 Text(transcription.text)
                     .font(.system(size: 13))
@@ -191,7 +191,7 @@ private struct TranscriptionCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            
+
             // Clipboard Icon Button
             Button(action: copyToClipboard) {
                 Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
@@ -219,7 +219,7 @@ private struct TranscriptionCard: View {
                 )
         )
     }
-    
+
     private func copy(_ text: String) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
@@ -228,16 +228,16 @@ private struct TranscriptionCard: View {
 
     private func copyToClipboard() {
         copy(transcription.text)
-        
+
         withAnimation(.easeInOut(duration: 0.2)) {
             isCopied = true
         }
-        
+
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             withAnimation(.easeInOut(duration: 0.2)) {
                 isCopied = false
             }
         }
     }
-    
+
 }
