@@ -16,8 +16,13 @@ and additional interaction surfaces need an explicit product decision.
 - Keep device handling in AudioRecorder/AudioDeviceManager, model integration in
   the provider, and platform delivery in PasteManager. AppDelegate currently owns
   orchestration; do not assume a separate session owner or serialized workflow.
-- For recording, transcription, delivery, or provider-lifecycle changes, read
-  [uttr-dictation-work](.agents/skills/uttr-dictation-work/SKILL.md).
+- Read the skills that match the change:
+  - [uttr-action-flow](.agents/skills/uttr-action-flow/SKILL.md) for dictation,
+    instruct, read aloud, cancellation, and delivery.
+  - [uttr-model-lifecycle](.agents/skills/uttr-model-lifecycle/SKILL.md) for
+    transcription, voice, and cleanup models.
+  - [uttr-validation](.agents/skills/uttr-validation/SKILL.md) for choosing and
+    adding tests, verifying builds, and working without a Mac.
 - Use existing DesignTokens and native macOS controls for UI work. Preserve the
   Release identity when updating the separate Debug asset set or permission flow.
 - New Swift files need Xcode project references and target membership. Preserve
