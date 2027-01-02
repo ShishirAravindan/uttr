@@ -2,9 +2,10 @@
 
 ## Current app
 
-uttr is a Swift macOS menu-bar app. AppDelegate in `Swift/uttr.swift` coordinates
-native-format WAV capture, local Parakeet inference through FluidAudio, history,
-and paste-at-cursor. Use the current source and [architecture](docs/architecture.md)
+uttr is a Swift macOS menu-bar app for dictation, selection cleanup, and read
+aloud. AppDelegate in `Swift/uttr.swift` creates the components, and
+ActionCoordinator in `Swift/Coordination/` runs each action from shortcut to
+result. Use the current source and [architecture](docs/architecture.md)
 when older branches or notes disagree. Unmerged code is not shipped behavior.
 
 Keep the registered Carbon hotkey, local inference, and existing menu-bar surface
@@ -14,8 +15,8 @@ and additional interaction surfaces need an explicit product decision.
 ## Implementation and validation
 
 - Keep device handling in AudioRecorder/AudioDeviceManager, model integration in
-  the provider, and platform delivery in PasteManager. AppDelegate currently owns
-  orchestration; do not assume a separate session owner or serialized workflow.
+  the provider, and platform delivery in PasteManager. ActionCoordinator owns
+  action state and runs; AppDelegate still owns transcription provider switches.
 - Read the skills that match the change:
   - [uttr-action-flow](.agents/skills/uttr-action-flow/SKILL.md) for dictation,
     instruct, read aloud, cancellation, and delivery.
