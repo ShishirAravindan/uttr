@@ -76,6 +76,8 @@ struct ActionServices {
     var dictationCleanupEnabled: @MainActor () -> Bool
     var accessibilityGranted: @MainActor () -> Bool
     var instructAvailable: @MainActor () -> Bool
+    var closeQuickControls: @MainActor () -> Bool = { false }
+    var waitForKeyboard: @MainActor () async throws -> Void = { try await Task.sleep(for: .milliseconds(50)) }
     var readSelection: @MainActor () async -> String?
     var speak: @MainActor (String, @escaping (SpeechCompletion) -> Void) -> Void
     var stopSpeech: @MainActor () -> Void
@@ -386,10 +388,34 @@ final class ActionCoordinator {
         }
     }
 
-    /// Pastes only into the app the action started in; if focus moved, the text waits on the clipboard.
+    private func readSelection() async -> String? {
+        let target = services.frontmostPID()
+        if services.closeQuickControls() {
+            do { try await services.waitForKeyboard() } catch { return nil }
+            guard !Task.isCancelled, !isShutDown, let target, services.frontmostPID() == target else { return nil }
+        }
+        return await services.readSelection()
+    }
+
     private func deliver(_ text: String, target: pid_t?, done: @escaping @MainActor (Delivery) -> Void) {
-        if let target, let front = services.frontmostPID(), front != target {
-            logger.log("Frontmost app changed; leaving the text on the clipboard", level: .info)
+        guard target != nil, services.frontmostPID() == target, services.closeQuickControls() else {
+            return pasteIfFocused(text, target: target, done: done)
+        }
+        Task { @MainActor [weak self] in
+            guard let self, !isShutDown else { return }
+            do { try await services.waitForKeyboard() } catch {
+                if !isShutDown { done(.failed) }
+                return
+            }
+            guard !isShutDown else { return }
+            pasteIfFocused(text, target: target, done: done)
+        }
+    }
+
+    /// Check focus after any keyboard handoff, immediately before posting the paste.
+    private func pasteIfFocused(_ text: String, target: pid_t?, done: @escaping @MainActor (Delivery) -> Void) {
+        guard let target, services.frontmostPID() == target else {
+            logger.log("Cannot confirm the original app; leaving the text on the clipboard", level: .info)
             services.copyToClipboard(text)
             done(.leftOnClipboard)
             return
@@ -500,7 +526,7 @@ final class ActionCoordinator {
     private func runInstruct(_ run: Int, _ target: pid_t?, _ cleanup: @MainActor (String) async throws -> CleanupResult) async {
         await drainCancelled()
         guard isActive(run) else { return }
-        let selection = await services.readSelection()
+        let selection = await readSelection()
         guard isActive(run) else { return }
         guard let selection else { return conclude(run, .failure("No text selected")) }
         setStage(run, .instructing(run: run, stage: .cleaning, target: target))
@@ -540,7 +566,7 @@ final class ActionCoordinator {
     private func runReadAloud(_ run: Int, prepare: ActionServices.VoicePreparation) async {
         await drainCancelled()
         guard isActive(run) else { return }
-        let selection = await services.readSelection()
+        let selection = await readSelection()
         guard isActive(run) else { return }
         guard let selection else { return conclude(run, .failure("No text selected")) }
         await prepare { [self] in
