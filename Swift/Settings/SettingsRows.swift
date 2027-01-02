@@ -101,7 +101,6 @@ struct RowDivider: View {
 struct SettingsActionButton: View {
     let icon: String
     let label: String
-    let scheme: ColorScheme
     let action: () -> Void
 
     @State private var isHovered = false
@@ -110,11 +109,11 @@ struct SettingsActionButton: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 13))
-                .foregroundColor(.accentLink(for: scheme))
+                .foregroundColor(.controlAccent)
                 .frame(width: 28, height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: 5)
-                        .fill(isHovered ? Color.accentLink(for: scheme).opacity(0.08) : Color.clear)
+                        .fill(isHovered ? Color.controlAccent.opacity(0.08) : Color.clear)
                 )
                 .contentShape(Rectangle())
         }

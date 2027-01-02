@@ -89,7 +89,7 @@ struct AcknowledgementsView: View {
                     .background(Capsule().fill(Color.rowSeparator(for: scheme)))
                 Image(systemName: "arrow.up.right")
                     .font(.system(size: 9))
-                    .foregroundColor(.accentLink(for: scheme))
+                    .foregroundColor(.controlAccent)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 9)

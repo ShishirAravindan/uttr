@@ -196,11 +196,11 @@ private struct TranscriptionCard: View {
             Button(action: copyToClipboard) {
                 Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
                     .font(.system(size: 13))
-                    .foregroundColor(isCopied ? Color(nsColor: .systemGreen) : .accentLink(for: scheme))
+                    .foregroundColor(isCopied ? Color(nsColor: .systemGreen) : .controlAccent)
                     .frame(width: 28, height: 28)
                     .background(
                         RoundedRectangle(cornerRadius: 5)
-                            .fill(isHovered ? Color.accentLink(for: scheme).opacity(0.08) : Color.clear)
+                            .fill(isHovered ? Color.controlAccent.opacity(0.08) : Color.clear)
                     )
                     .contentShape(Rectangle())
             }

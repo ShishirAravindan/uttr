@@ -56,7 +56,7 @@ struct InstructPage: View {
                 .labelsHidden()
                 .fixedSize()
                 if settings.cleanupBaseURL != nil || settings.cleanupModel != nil {
-                    SettingsActionButton(icon: "arrow.clockwise", label: "Refresh models", scheme: scheme) {
+                    SettingsActionButton(icon: "arrow.clockwise", label: "Refresh models") {
                         refreshCleanupModels()
                     }
                     .disabled(cleanupLoading)

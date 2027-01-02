@@ -90,13 +90,13 @@ private struct VoiceStorageSection: View {
                     .help("Space reported for this model folder and its cache. Shared downloads are separate.")
             }
             Spacer()
-            SettingsActionButton(icon: "folder", label: "Reveal \(model.name) in Finder", scheme: scheme) {
+            SettingsActionButton(icon: "folder", label: "Reveal \(model.name) in Finder") {
                 if let directory = voices.revealDirectory(for: model) {
                     NSWorkspace.shared.activateFileViewerSelecting([directory])
                 }
             }
             .disabled(voices.removing == model)
-            SettingsActionButton(icon: "trash", label: "Remove \(model.name)", scheme: scheme) {
+            SettingsActionButton(icon: "trash", label: "Remove \(model.name)") {
                 removingModel = model
                 showRemoveModel = true
             }
@@ -152,7 +152,7 @@ private struct SpeechModelStorageRow: View {
             }
             Spacer()
             if let stored, stored.bytes != nil {
-                SettingsActionButton(icon: "folder", label: "Reveal \(stored.name) in Finder", scheme: scheme) {
+                SettingsActionButton(icon: "folder", label: "Reveal \(stored.name) in Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting([stored.directory])
                 }
             }
@@ -192,11 +192,11 @@ private struct DeveloperSection: View {
         SectionBlock(label: "Developer") {
             SettingsCard(scheme: scheme) {
                 SettingRow(label: "settings", scheme: scheme) {
-                    SettingsActionButton(icon: "arrow.up.forward.square", label: "Open in editor", scheme: scheme) {
+                    SettingsActionButton(icon: "arrow.up.forward.square", label: "Open in editor") {
                         guard let url = existingSettingsFile() else { return }
                         settingsFileOpenFailed = !NSWorkspace.shared.open(url)
                     }
-                    SettingsActionButton(icon: "folder", label: "Show in Finder", scheme: scheme) {
+                    SettingsActionButton(icon: "folder", label: "Show in Finder") {
                         guard let url = existingSettingsFile() else { return }
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     }
@@ -207,10 +207,10 @@ private struct DeveloperSection: View {
                 }
                 RowDivider(scheme: scheme)
                 SettingRow(label: "logs", scheme: scheme) {
-                    SettingsActionButton(icon: "arrow.up.forward.square", label: "Open in Console", scheme: scheme) {
+                    SettingsActionButton(icon: "arrow.up.forward.square", label: "Open in Console") {
                         openLogsInConsole()
                     }
-                    SettingsActionButton(icon: "folder", label: "Show in Finder", scheme: scheme) {
+                    SettingsActionButton(icon: "folder", label: "Show in Finder") {
                         guard let url = existingLogFile() else { return }
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     }

@@ -41,7 +41,7 @@ struct ShortcutRow: View {
             } else {
                 HStack(spacing: 6) {
                     KeycapsView(hotkey: settings.displayString(for: settings.hotkey(for: action)), scheme: scheme)
-                    SettingsActionButton(icon: "pencil", label: "Change \(action.title) shortcut", scheme: scheme) {
+                    SettingsActionButton(icon: "pencil", label: "Change \(action.title) shortcut") {
                         model.capturingAction = action
                         model.shortcutConflict = nil
                         recorder.startRecording()

@@ -58,7 +58,7 @@ extension Color {
         scheme == .dark ? Color(hex: 0xF5F1EA, opacity: 0.18) : Color.black.opacity(0.18)
     }
 
-    static func accentLink(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0x6FA8E8) : Color(hex: 0x0A66D2)
+    static var controlAccent: Color {
+        Color(nsColor: .controlAccentColor)
     }
 }

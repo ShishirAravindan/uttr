@@ -54,7 +54,7 @@ private struct AboutSection: View {
                                 .help("Open-source projects uttr is built on")
                         }
                         .font(.system(size: 11))
-                        .foregroundColor(.accentLink(for: scheme))
+                        .foregroundColor(.controlAccent)
                         .buttonStyle(.plain)
                     }
                     #if !DEBUG
@@ -153,8 +153,7 @@ private struct PermissionRow: View {
 
                 SettingsActionButton(
                     icon: status.isAuthorized ? "gearshape" : "lock.open",
-                    label: "\(permissions.primaryActionText(for: permission)) \(permission.displayName) permission",
-                    scheme: scheme
+                    label: "\(permissions.primaryActionText(for: permission)) \(permission.displayName) permission"
                 ) {
                     permissions.performPrimaryAction(for: permission)
                 }
@@ -166,7 +165,7 @@ private struct PermissionRow: View {
                         .foregroundColor(.textSecondary(for: scheme))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                    SettingsActionButton(icon: "folder", label: "Show \(permissions.applicationName) in Finder", scheme: scheme) {
+                    SettingsActionButton(icon: "folder", label: "Show \(permissions.applicationName) in Finder") {
                         permissions.showApplicationInFinder()
                     }
                 }
