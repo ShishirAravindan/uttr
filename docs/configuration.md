@@ -108,8 +108,8 @@ read_aloud:
   playback_rate: 1.0
 ```
 
-Settings → Read Aloud saves one playback speed across voices and app launches; Quick
-Controls changes the same value in 0.25× steps.
+Settings → Read Aloud and Quick Controls both adjust playback speed in 0.25× steps.
+The speed is saved across voices and app launches.
 The default is 1× and the supported range is 0.5× to 2×. Changing the speed
 during a System voice read applies to the next read.
 

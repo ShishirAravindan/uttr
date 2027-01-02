@@ -32,7 +32,9 @@ struct QuickControlsView: View {
                     set: { settings.updateCleanDictation($0) }
                 ))
                 .toggleStyle(TileToggleStyle())
-                speedTile
+                PlaybackSpeedControl(settings: settings)
+                    .padding(.horizontal, 10)
+                    .tile()
             }
             NowReadingTile(playback: model.readAloudPlayback,
                            onSkip: model.onSkipReadAloud, onStop: model.onStopReadAloud)
@@ -59,33 +61,6 @@ struct QuickControlsView: View {
             .help("Quit uttr  ⌘Q")
             .accessibilityLabel("Quit uttr (⌘Q)")
         }
-    }
-
-    private var speedTile: some View {
-        let rate = settings.readAloudSettings.playbackRate
-        let value = rate.formatted(.number.precision(.fractionLength(1...2))) + "×"
-        return HStack(spacing: 0) {
-            speedButton("minus", "Slower", faster: false)
-            Text(value)
-                .font(.system(size: 14, weight: .semibold))
-                .monospacedDigit()
-                .frame(maxWidth: .infinity)
-            speedButton("plus", "Faster", faster: true)
-        }
-        .padding(.horizontal, 10)
-        .tile()
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Playback speed")
-        .accessibilityValue(value)
-    }
-
-    private func speedButton(_ symbol: String, _ label: String, faster: Bool) -> some View {
-        let next = QuickControls.playbackRate(after: settings.readAloudSettings.playbackRate, faster: faster,
-                                              in: ReadAloudSettings.playbackRateRange)
-        return CircleButton(symbol: symbol, label: label) {
-            if let next { settings.updateReadAloudPlaybackRate(next) }
-        }
-        .disabled(next == nil)
     }
 
     private var settingsButton: some View {
@@ -285,6 +260,36 @@ private struct NowReadingTile: View {
             }
             .accessibilityElement(children: .combine)
         }
+    }
+}
+
+/// Settings and Quick Controls share the same bounds, step and displayed precision.
+struct PlaybackSpeedControl: View {
+    @ObservedObject var settings: SettingsManager
+
+    var body: some View {
+        let rate = settings.readAloudSettings.playbackRate
+        let value = rate.formatted(.number.precision(.fractionLength(1...2))) + "×"
+        return HStack(spacing: 0) {
+            speedButton("minus", "Slower", faster: false)
+            Text(value)
+                .font(.system(size: 14, weight: .semibold))
+                .monospacedDigit()
+                .frame(maxWidth: .infinity)
+            speedButton("plus", "Faster", faster: true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Playback speed")
+        .accessibilityValue(value)
+    }
+
+    private func speedButton(_ symbol: String, _ label: String, faster: Bool) -> some View {
+        let next = QuickControls.playbackRate(after: settings.readAloudSettings.playbackRate, faster: faster,
+                                              in: ReadAloudSettings.playbackRateRange)
+        return CircleButton(symbol: symbol, label: label) {
+            if let next { settings.updateReadAloudPlaybackRate(next) }
+        }
+        .disabled(next == nil)
     }
 }
 

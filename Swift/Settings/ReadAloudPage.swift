@@ -15,23 +15,8 @@ struct ReadAloudPage: View {
                     voiceRows
                     RowDivider(scheme: scheme)
                     SettingRow(label: "Playback speed", scheme: scheme) {
-                        Stepper(
-                            value: Binding(
-                                get: { settings.readAloudSettings.playbackRate },
-                                set: { settings.updateReadAloudPlaybackRate($0) }
-                            ),
-                            in: ReadAloudSettings.playbackRateRange,
-                            step: 0.05
-                        ) {
-                            Text(settings.readAloudSettings.playbackRate.formatted(
-                                .number.precision(.fractionLength(0...2))
-                            ) + "×")
-                            .monospacedDigit()
-                            .foregroundStyle(Color.textSecondary(for: scheme))
-                        }
-                        .controlSize(.small)
-                        .accessibilityLabel("Playback speed")
-                        .accessibilityValue(settings.readAloudSettings.playbackRate.formatted(.percent))
+                        PlaybackSpeedControl(settings: settings)
+                            .frame(width: 114)
                     }
                 }
             }
