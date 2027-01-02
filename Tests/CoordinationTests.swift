@@ -14,6 +14,7 @@ struct CoordinationTests {
         await checkIdleAfterBackgroundPaste()
         await checkRecordingOverCleaning()
         await checkFocusChange()
+        await checkKeyboardHandoff()
         await checkReadAloud()
         await checkWaitingForVoice()
         await checkReadAloudTransport()
@@ -234,6 +235,40 @@ extension CoordinationTests {
         await settle()
         precondition(h.pastes == ["um raw"], "a late cleanup result is dropped")
         precondition(h.history.count == 1)
+    }
+
+    @MainActor
+    static func checkKeyboardHandoff() async {
+        for moved in [false, true] {
+            let h = Harness()
+            h.keyboardGate = Gate()
+            h.coordinator.request(.toggleRecord)
+            h.coordinator.request(.toggleRecord)
+            await settle()
+            h.transcriptions[0].open(.success("hello"))
+            await settle()
+            precondition(h.handoffs == 1 && h.pastes.isEmpty && h.clipboard.isEmpty)
+            if moved { h.frontmost = 99 }
+            h.keyboardGate?.open(())
+            await settle()
+            precondition(h.history == ["dictation:hello"])
+            precondition(h.pastes == (moved ? [] : ["hello"]))
+            precondition(h.clipboard == (moved ? ["hello"] : []))
+            precondition(h.feedback.reports == [.init(moved ? .leftOnClipboard : .success, flash: true)])
+        }
+
+        for cancel in [false, true] {
+            let h = Harness()
+            h.keyboardGate = Gate()
+            h.coordinator.request(.readAloud)
+            await settle()
+            precondition(h.handoffs == 1 && h.reads == 0)
+            if cancel { h.coordinator.stopReadAloud() } else { h.frontmost = 99 }
+            h.keyboardGate?.open(())
+            await settle()
+            precondition(h.reads == 0 && h.spoken.isEmpty && h.history.isEmpty)
+            precondition(h.coordinator.state == .idle)
+        }
     }
 
     @MainActor
@@ -695,6 +730,8 @@ final class Harness {
     var cleanupModel = "apple"
     var usedCleanupModels: [String] = []
     var frontmost: pid_t = 10
+    var keyboardGate: Gate<Void>?
+    var handoffs = 0
     var holdPastes = false
     var captures = 0
     var stops = 0
@@ -739,6 +776,11 @@ final class Harness {
             dictationCleanupEnabled: { [unowned self] in cleanDictation },
             accessibilityGranted: { true },
             instructAvailable: { true },
+            closeQuickControls: { [unowned self] in keyboardGate != nil },
+            waitForKeyboard: { [unowned self] in
+                handoffs += 1
+                await keyboardGate?.wait()
+            },
             readSelection: { [unowned self] in
                 reads += 1
                 readsInFlight += 1
