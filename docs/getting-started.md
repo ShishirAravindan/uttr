@@ -77,7 +77,7 @@ on the recording and hardware.
 ### Read Aloud
 
 Select text in any app and press `⌥R` to hear it. Press `⌥R` again to stop. The
-menu-bar icon shows loading until the voice starts, then a speaker while it reads, and History keeps what was read.
+menu-bar icon shows loading until the voice starts, then sound waves beside the u while it reads, and History keeps what was read.
 uttr reads the selection by copying it and then restores your clipboard (every
 item and format, unless you copied something new meanwhile), so it
 needs the same Accessibility permission as pasting. Dictation comes first, then

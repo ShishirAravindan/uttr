@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-TESTS=(logger history cleanup local-cleanup clipboard selection speech speech-pipeline expressive-speech coordination update-feed release)
+TESTS=(logger history cleanup local-cleanup clipboard selection speech speech-pipeline expressive-speech coordination update-feed release mark)
 
 # Prints the source or swiftc arguments for one test.
 test_sources() {
@@ -37,6 +37,8 @@ test_sources() {
             echo -parse-as-library Swift/Logger.swift Swift/Cleanup/TextCleanup.swift \
                 Swift/Speech/SpeechCompletion.swift Swift/Coordination/ActionPolicy.swift Swift/Coordination/ActionCoordinator.swift \
                 Tests/CoordinationTests.swift ;;
+        mark)
+            echo -parse-as-library Swift/Design/MarkGeometry.swift Swift/Design/MarkView.swift Tests/MarkTests.swift ;;
         *)
             return 1 ;;
     esac

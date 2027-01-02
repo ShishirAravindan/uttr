@@ -216,8 +216,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
     private func startTranscriptionProvider() {
         speechModel = .loading
         settingsManager.providerStatus = "Loading…"
-        if MainActor.assumeIsolated({ coordinator?.phase ?? .ready }) == .ready {
-            menuBarIconManager?.setLoadingState()
+        MainActor.assumeIsolated {
+            if (coordinator?.phase ?? .ready) == .ready { menuBarIconManager?.setLoadingState() }
         }
         Task { [weak self] in
             guard let self, let provider = self.transcriptionProvider else { return }
@@ -231,7 +231,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
                     self.updateProviderStatus()
                     if needsDownload { self.notificationManager?.showModelDownloaded() }
                     if (self.coordinator?.phase ?? .ready) == .ready {
-                        self.menuBarIconManager?.playStartupAnimation()
+                        self.menuBarIconManager?.playLaunchTransition()
                     }
                 }
             } catch {
@@ -254,15 +254,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowD
     }
 
     private func setupMenuBar() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem = NSStatusBar.system.statusItem(withLength: MarkView.slotWidth)
 
         if let button = statusItem?.button {
-            button.imagePosition = .imageLeft
             button.action = #selector(menuBarClicked)
             button.target = self
         }
 
-        menuBarIconManager = MenuBarIconManager(statusItem: statusItem!)
+        menuBarIconManager = MainActor.assumeIsolated { MenuBarIconManager(statusItem: statusItem!) }
         setupPopover()
     }
 
